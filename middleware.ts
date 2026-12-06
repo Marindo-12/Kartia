@@ -6,7 +6,6 @@ export default auth((req) => {
   const isOnDashboard = req.nextUrl.pathname.startsWith("/dashboard");
   const isOnAdmin = req.nextUrl.pathname.startsWith("/admin");
   const isOnLogin = req.nextUrl.pathname.startsWith("/login");
-  const isOnApi = req.nextUrl.pathname.startsWith("/api");
 
   if (isOnDashboard || isOnAdmin) {
     if (!isLoggedIn) {
@@ -22,5 +21,6 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/admin/:path*", "/login", "/api/:path*"],
+  matcher: ["/dashboard/:path*", "/admin/:path*", "/login"],
+  runtime: "nodejs",
 };

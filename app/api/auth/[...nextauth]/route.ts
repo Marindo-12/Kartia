@@ -67,3 +67,5 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     signIn: "/login",
   },
 });
+
+export const { GET, POST } = handlers;
