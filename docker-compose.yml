@@ -5,7 +5,8 @@ services:
       POSTGRES_USER: kartia
       POSTGRES_PASSWORD: kartia
       POSTGRES_DB: kartia
-    ports: ["5432:5432"]
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports: ["5433:5432"]
     volumes: [dbdata:/var/lib/postgresql/data]
 volumes:
   dbdata:

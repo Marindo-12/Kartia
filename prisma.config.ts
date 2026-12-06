@@ -1,7 +1,13 @@
-import { definePrismaConfig } from "prisma/config";
+import { defineConfig } from "prisma/config";
+import * as dotenv from "dotenv";
 
-export default definePrismaConfig({
-  skills: {
-    agents: ["claude", "cursor", "agents", "devin"],
+dotenv.config();
+
+export default defineConfig({
+  datasource: {
+    url: process.env.DATABASE_URL,
+  },
+  migrate: {
+    url: process.env.DATABASE_URL,
   },
 });
