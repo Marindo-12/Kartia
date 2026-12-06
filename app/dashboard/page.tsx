@@ -1,0 +1,94 @@
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { redirect } from "next/navigation";
+import { TransactionTable } from "@/components/TransactionTable";
+import { BalanceCard } from "@/components/BalanceCard";
+import { SimulateScanButton } from "@/components/SimulateScanButton";
+
+export default async function DashboardPage() {
+  const session = await auth();
+
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: (session.user as any).id },
+    include: {
+      cards: true,
+      txs: {
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      },
+    },
+  });
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const balance = user.txs.reduce((sum, tx) => sum + tx.amount, 0);
+
+  return (
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <header className="bg-white dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Kartia</h1>
+          <div className="flex items-center gap-4">
+            <span className="text-sm text-zinc-600 dark:text-zinc-400">
+              {user.name} ({user.role})
+            </span>
+            <a
+              href="/api/auth/signout"
+              className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
+            >
+              Sign out
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 py-8">
+        <div className="mb-8">
+          <h2 className="text-2xl font-bold text-zinc-900 dark:text-white mb-2">
+            Welcome, {user.name}
+          </h2>
+          <p className="text-zinc-500 dark:text-zinc-400">
+            Your points balance and transaction history
+          </p>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-3">
+          <div className="md:col-span-2">
+            <BalanceCard balance={balance} />
+            <TransactionTable transactions={user.txs} />
+          </div>
+          <div>
+            <SimulateScanButton userId={user.id} />
+            {user.cards.length > 0 && (
+              <div className="mt-6 p-4 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700">
+                <h3 className="font-semibold text-zinc-900 dark:text-white mb-3">Your Cards</h3>
+                <ul className="space-y-2">
+                  {user.cards.map((card) => (
+                    <li key={card.id} className="flex items-center justify-between text-sm">
+                      <span className="font-mono text-zinc-600 dark:text-zinc-400">{card.uid}</span>
+                      <span
+                        className={`px-2 py-1 rounded-full text-xs ${
+                          card.blocked
+                            ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                            : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                        }`}
+                      >
+                        {card.blocked ? "Blocked" : "Active"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
