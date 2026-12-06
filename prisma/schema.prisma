@@ -30,12 +30,14 @@ model User {
 }
 
 model Card {
-  id      String  @id @default(cuid())
-  uid     String  @unique
-  userId  String
-  user    User    @relation(fields: [userId], references: [id])
-  blocked Boolean @default(false)
-  design  String  @default("b")
+  id        String   @id @default(cuid())
+  uid       String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  blocked   Boolean  @default(false)
+  design    String   @default("b")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 }
 
 model Transaction {

@@ -1,0 +1,62 @@
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { redirect } from "next/navigation";
+import { AdminStats } from "@/components/AdminStats";
+import { UserTable } from "@/components/UserTable";
+import { CardManagement } from "@/components/CardManagement";
+import { ProductManagement } from "@/components/ProductManagement";
+
+export default async function AdminPage() {
+  const session = await auth();
+
+  if (!session?.user || (session.user as any).role !== "ADMIN") {
+    redirect("/dashboard");
+  }
+
+  const [users, cards, products, txCount] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: { createdAt: "desc" },
+      include: { cards: true, _count: { select: { txs: true } } },
+    }),
+    prisma.card.findMany({
+      include: { user: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.product.findMany({
+      include: { seller: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.transaction.count(),
+  ]);
+
+  return (
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <header className="bg-white dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Kartia Admin</h1>
+          <div className="flex items-center gap-4">
+            <a href="/dashboard" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+              Student View
+            </a>
+            <a href="/api/auth/signout" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+              Sign out
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-8">
+        <AdminStats users={users} cards={cards} products={products} txCount={txCount} />
+
+        <div className="grid gap-6 mt-8 lg:grid-cols-2">
+          <UserTable users={users} />
+          <CardManagement cards={cards} users={users} />
+        </div>
+
+        <div className="mt-8">
+          <ProductManagement products={products} users={users} />
+        </div>
+      </main>
+    </div>
+  );
+}
