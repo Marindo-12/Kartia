@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { StoreProductList } from "@/components/StoreProductList";
+import { getUserBalance } from "@/lib/meritScore";
 
 export default async function StorePage() {
   const session = await auth();
@@ -10,19 +11,24 @@ export default async function StorePage() {
     redirect("/login");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: (session.user as any).id },
-    include: { txs: true },
-  });
+  const userId = (session.user as any).id;
+
+  const [user, balanceData] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+    }),
+    getUserBalance(userId),
+  ]);
 
   if (!user) {
     redirect("/login");
   }
 
-  const balance = user.txs.reduce((sum, tx) => sum + tx.amount, 0);
-
   const products = await prisma.product.findMany({
-    where: { stock: { gt: 0 } },
+    where: {
+      stock: { gt: 0 },
+      moderationStatus: "APPROVED",
+    },
     include: { seller: true },
     orderBy: { createdAt: "desc" },
   });
@@ -34,18 +40,26 @@ export default async function StorePage() {
           <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Kartia Store</h1>
           <div className="flex items-center gap-4">
             <div className="text-right">
-              <p className="text-sm text-zinc-500 dark:text-zinc-400">Your Balance</p>
-              <p className="text-lg font-bold text-green-600 dark:text-green-400">{balance} pts</p>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">Spendable Points</p>
+              <p className="text-lg font-bold text-green-600 dark:text-green-400">{balanceData.points} pts</p>
             </div>
-            <a href="/dashboard" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
-              Back to Dashboard
-            </a>
+            <nav className="flex items-center gap-3">
+              <a href="/store/sell" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+                Sell
+              </a>
+              <a href="/store/orders" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+                My Orders
+              </a>
+              <a href="/dashboard" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+                Back to Dashboard
+              </a>
+            </nav>
           </div>
         </div>
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-8">
-        <StoreProductList products={products} userBalance={balance} userId={user.id} />
+        <StoreProductList products={products} userBalance={balanceData.points} userId={user.id} />
       </main>
     </div>
   );

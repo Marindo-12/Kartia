@@ -37,6 +37,9 @@ export default async function AdminPage() {
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
           <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Kartia Admin</h1>
           <div className="flex items-center gap-4">
+            <a href="/admin/disputes" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+              Disputes
+            </a>
             <a href="/dashboard" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
               Student View
             </a>

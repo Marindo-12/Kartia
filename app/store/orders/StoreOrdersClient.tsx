@@ -1,0 +1,279 @@
+"use client";
+
+import { useState } from "react";
+import { Order } from "@prisma/client";
+
+interface OrderWithRelations extends Order {
+  product: {
+    id: string;
+    name: string;
+    price: number;
+    images: string[];
+    category: string | null;
+    seller?: any;
+    sellerId?: string;
+    description?: string | null;
+  } | null;
+  user?: any;
+}
+
+interface StoreOrdersClientProps {
+  purchases: OrderWithRelations[];
+  sales: OrderWithRelations[];
+  userId: string;
+}
+
+const statusColors: Record<string, string> = {
+  PENDING: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
+  DELIVERED: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
+  CONFIRMED: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+  DISPUTED: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
+};
+
+const statusLabels: Record<string, string> = {
+  PENDING: "Pending",
+  DELIVERED: "Delivered",
+  CONFIRMED: "Confirmed",
+  DISPUTED: "Disputed",
+};
+
+export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClientProps) {
+  const [activeTab, setActiveTab] = useState<"purchases" | "sales">("purchases");
+  const [selectedOrder, setSelectedOrder] = useState<OrderWithRelations | null>(null);
+  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [loading, setLoading] = useState<string | null>(null);
+
+  const handleAction = async (orderId: string, action: string, data?: any) => {
+    setLoading(orderId);
+    setMessage(null);
+
+    try {
+      const res = await fetch(`/api/store/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...data }),
+      });
+
+      const result = await res.json();
+
+      if (!res.ok) {
+        throw new Error(result.error || "Action failed");
+      }
+
+      setMessage({ type: "success", text: "Action completed successfully" });
+      setSelectedOrder(result.order);
+      window.location.reload();
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "Error" });
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  const handleMarkDelivered = (order: OrderWithRelations) => {
+    setSelectedOrder(order);
+  };
+
+  const handleConfirmDelivery = async (order: OrderWithRelations) => {
+    // For NFC handoff, we'd need to initiate handshake first
+    // For now, allow direct confirmation for IN_PERSON
+    const confirmed = window.confirm(
+      `Confirm you received "${order.product?.name}"? This completes the transaction.`
+    );
+    if (confirmed) {
+      await handleAction(order.id, "confirm_delivery", { deliveryMethod: "IN_PERSON" });
+    }
+  };
+
+  const handleOpenDispute = (order: OrderWithRelations) => {
+    const reason = window.prompt("Enter dispute reason:");
+    if (reason) {
+      handleAction(order.id, "open_dispute", { reason });
+    }
+  };
+
+  const handleInitiateNFC = async (order: OrderWithRelations) => {
+    setLoading(order.id);
+    try {
+      const res = await fetch("/api/nfc/handshake", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "initiate", orderId: order.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to initiate NFC");
+
+      setMessage({ type: "success", text: "NFC handshake initiated. Ask seller to tap their card." });
+      setSelectedOrder({ ...order, nfcHandshakeId: data.handshake.id });
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "Error" });
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  const renderOrderCard = (order: OrderWithRelations, isPurchase: boolean) => {
+    const status = order.deliveryStatus;
+    const product = order.product;
+    const otherParty = isPurchase ? product?.seller : order.user;
+
+    const canMarkDelivered = !isPurchase && status === "PENDING";
+    const canConfirmDelivery = isPurchase && (status === "DELIVERED" || status === "PENDING");
+    const canDispute = (isPurchase || !isPurchase) && status !== "CONFIRMED" && status !== "DISPUTED";
+    const canNFC = isPurchase && (status === "PENDING" || status === "DELIVERED");
+
+    return (
+      <div key={order.id} className="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden">
+        <div className="p-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex items-center gap-4 flex-1 min-w-0">
+              <div className="relative w-16 h-16 bg-zinc-100 dark:bg-zinc-700 rounded-lg flex items-center justify-center flex-shrink-0">
+                {product?.images && product.images.length > 0 ? (
+                  <img src={product.images[0]} alt={product.name} className="w-full h-full object-cover rounded-lg" />
+                ) : (
+                  <svg className="w-8 h-8 text-zinc-300 dark:text-zinc-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                  </svg>
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <h3 className="font-semibold text-zinc-900 dark:text-white truncate">{product?.name}</h3>
+                <p className="text-sm text-zinc-500 dark:text-zinc-400 truncate">{product?.description || "No description"}</p>
+                <div className="flex items-center gap-2 mt-1">
+                  <span className={`px-2 py-0.5 text-xs rounded-full ${statusColors[status] || statusColors.PENDING}`}>
+                    {statusLabels[status] || status}
+                  </span>
+                  <span className="text-xs text-zinc-400 dark:text-zinc-500">
+                    {isPurchase ? "from" : "to"} {otherParty?.name || "Unknown"}
+                  </span>
+                </div>
+              </div>
+              <div className="text-right flex-shrink-0">
+                <p className="text-lg font-bold text-green-600 dark:text-green-400">{product?.price} pts</p>
+                <p className="text-xs text-zinc-400 dark:text-zinc-500">{new Date(order.createdAt).toLocaleDateString()}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2 pt-4 border-t border-zinc-100 dark:border-zinc-700">
+            {canMarkDelivered && (
+              <button
+                onClick={() => handleMarkDelivered(order)}
+                disabled={loading === order.id}
+                className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50"
+              >
+                Mark Delivered
+              </button>
+            )}
+            {canConfirmDelivery && (
+              <button
+                onClick={() => handleConfirmDelivery(order)}
+                disabled={loading === order.id}
+                className="px-3 py-1.5 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 disabled:opacity-50"
+              >
+                Confirm Delivery
+              </button>
+            )}
+            {canNFC && (
+              <button
+                onClick={() => handleInitiateNFC(order)}
+                disabled={loading === order.id}
+                className="px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 disabled:opacity-50"
+              >
+                NFC Handoff
+              </button>
+            )}
+            {canDispute && (
+              <button
+                onClick={() => handleOpenDispute(order)}
+                disabled={loading === order.id}
+                className="px-3 py-1.5 bg-red-600 text-white text-sm rounded-lg hover:bg-red-700 disabled:opacity-50"
+              >
+                Open Dispute
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  const orders = activeTab === "purchases" ? purchases : sales;
+
+  return (
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
+      <header className="bg-white dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
+        <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">My Orders</h1>
+          <nav className="flex items-center gap-3">
+            <a href="/store" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+              Browse Store
+            </a>
+            <a href="/store/sell" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+              Sell
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto px-4 py-8">
+        {/* Tabs */}
+        <div className="mb-6 flex gap-4">
+          <button
+            onClick={() => setActiveTab("purchases")}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+              activeTab === "purchases"
+                ? "bg-blue-600 text-white"
+                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-600"
+            }`}
+          >
+            Purchases ({purchases.length})
+          </button>
+          <button
+            onClick={() => setActiveTab("sales")}
+            className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+              activeTab === "sales"
+                ? "bg-blue-600 text-white"
+                : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-600"
+            }`}
+          >
+            Sales ({sales.length})
+          </button>
+        </div>
+
+        {message && (
+          <div
+            className={`mb-6 p-4 rounded-xl ${
+              message.type === "success"
+                ? "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                : "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+            }`}
+          >
+            {message.text}
+          </div>
+        )}
+
+        {orders.length === 0 ? (
+          <div className="text-center py-12">
+            <p className="text-zinc-500 dark:text-zinc-400 text-lg">
+              {activeTab === "purchases" ? "No purchases yet" : "No sales yet"}
+            </p>
+            <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-2">
+              {activeTab === "purchases" ? "Start shopping at the store!" : "List items to start selling!"}
+            </p>
+            <a
+              href="/store"
+              className="inline-block mt-4 text-blue-600 hover:text-blue-700 dark:text-blue-400"
+            >
+              {activeTab === "purchases" ? "Browse Store" : "Create Listing"}
+            </a>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {orders.map((order) => renderOrderCard(order, activeTab === "purchases"))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

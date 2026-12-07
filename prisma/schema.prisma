@@ -83,6 +83,10 @@ model User {
   accessLogs              AccessLog[]   @relation("UserAccessLogs")
   merchantTransactions    MerchantTransaction[] @relation("MerchantTransactions")
   eventParticipations     EventParticipation[] @relation("EventParticipations")
+  buyerHandshakes         NFCHandshake[]   @relation("BuyerHandshakes")
+  sellerHandshakes        NFCHandshake[]   @relation("SellerHandshakes")
+  openedDisputes          Dispute[]        @relation("OpenedDisputes")
+  resolvedDisputes        Dispute[]        @relation("ResolvedDisputes")
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 }
@@ -401,11 +405,48 @@ model Order {
   deliveryConfirmedAt DateTime?
   deliveryMethod String? // NFC_HANDOFF, IN_PERSON, DIGITAL
   nfcHandshakeId String? // For NFC delivery confirmation
+  dispute       Dispute?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   @@index([userId])
   @@index([productId])
+}
+
+model NFCHandshake {
+  id        String   @id @default(cuid())
+  buyerId   String
+  buyer     User     @relation("BuyerHandshakes", fields: [buyerId], references: [id])
+  sellerId  String
+  seller    User     @relation("SellerHandshakes", fields: [sellerId], references: [id])
+  orderId   String?
+  status    String   @default("PENDING") // PENDING, COMPLETED, USED, EXPIRED
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  usedAt    DateTime?
+
+  @@index([buyerId])
+  @@index([sellerId])
+  @@index([orderId])
+}
+
+model Dispute {
+  id          String   @id @default(cuid())
+  orderId     String   @unique
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  openedById  String
+  openedBy    User     @relation("OpenedDisputes", fields: [openedById], references: [id])
+  reason      String
+  status      String   @default("OPEN") // OPEN, RESOLVED_BUYER, RESOLVED_SELLER, CLOSED
+  resolution  String?
+  resolvedById String?
+  resolvedBy  User?    @relation("ResolvedDisputes", fields: [resolvedById], references: [id])
+  resolvedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([openedById])
+  @@index([status])
 }
 
 // Parent & Minor Features
