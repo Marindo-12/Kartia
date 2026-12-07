@@ -74,95 +74,50 @@ export async function PATCH(
     const body = await request.json();
     const { action, resolution } = body; // action: "resolve_buyer" | "resolve_seller" | "close"
 
-    const dispute = await prisma.dispute.findUnique({
-      where: { id },
-      include: {
-        order: {
-          include: {
-            product: true,
-          },
-        },
-      },
-    });
+    const result = await prisma.$transaction(async (tx) => {
+      const dispute = await tx.dispute.findUnique({ where: { id }, include: { order: { include: { product: true } } } });
+      if (!dispute) throw new Error("Dispute not found");
+      if (dispute.status !== "OPEN" || dispute.order.deliveryStatus !== "DISPUTED") throw new Error("Dispute already resolved");
+      const resolutionText = typeof resolution === "string" ? resolution.trim().slice(0, 1000) : "";
+      if (!resolutionText) throw new Error("Resolution note is required");
 
-    if (!dispute) {
-      return NextResponse.json({ error: "Dispute not found" }, { status: 404 });
-    }
+      let newStatus: string;
+      if (action === "resolve_buyer") newStatus = "RESOLVED_BUYER";
+      else if (action === "resolve_seller") newStatus = "RESOLVED_SELLER";
+      else if (action === "close") newStatus = "CLOSED";
+      else throw new Error("Invalid action");
 
-    if (dispute.status !== "OPEN") {
-      return NextResponse.json({ error: "Dispute already resolved" }, { status: 400 });
-    }
+      const changed = await tx.dispute.updateMany({ where: { id, status: "OPEN" }, data: {
+        status: newStatus, resolution: resolutionText, resolvedById: userId, resolvedAt: new Date(),
+      } });
+      if (changed.count !== 1) throw new Error("Dispute already resolved");
 
-    let newStatus: string;
-    let refundAmount = 0;
+      if (action === "resolve_buyer") {
+        await tx.transaction.create({ data: {
+          userId: dispute.order.userId, amount: dispute.order.total, type: "REFUND", source: "REFUND",
+          note: `Dispute refund for order ${dispute.orderId}`,
+          metadata: { orderId: dispute.orderId },
+        } });
+        await tx.product.update({ where: { id: dispute.order.productId }, data: { stock: { increment: dispute.order.quantity } } });
+        await tx.order.update({ where: { id: dispute.orderId }, data: { deliveryStatus: "DISPUTED" } });
+      } else if (action === "resolve_seller") {
+        await tx.order.update({ where: { id: dispute.orderId }, data: { deliveryStatus: "CONFIRMED", deliveryConfirmedAt: new Date() } });
+        const sellerAmount = dispute.order.total - dispute.order.commission;
+        if (sellerAmount > 0) await tx.transaction.create({ data: {
+          userId: dispute.order.product.sellerId, amount: sellerAmount, type: "PEER_SALE", source: "PEER_TRANSFER",
+          validationMethod: "PEER_AGREEMENT", note: `Sale payout for order ${dispute.orderId}`,
+          metadata: { orderId: dispute.orderId, commission: dispute.order.commission },
+        } });
+      } else {
+        await tx.order.update({ where: { id: dispute.orderId }, data: { deliveryStatus: "PENDING" } });
+      }
+      return tx.dispute.findUniqueOrThrow({ where: { id } });
+    }, { isolationLevel: "Serializable" });
 
-    if (action === "resolve_buyer") {
-      // Buyer wins - refund buyer, return product to seller
-      newStatus = "RESOLVED_BUYER";
-      refundAmount = dispute.order.total;
-    } else if (action === "resolve_seller") {
-      // Seller wins - release funds to seller (already happened at purchase), confirm delivery
-      newStatus = "RESOLVED_SELLER";
-    } else if (action === "close") {
-      // Close without resolution
-      newStatus = "CLOSED";
-    } else {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
-    }
-
-    // Update dispute
-    const updatedDispute = await prisma.dispute.update({
-      where: { id },
-      data: {
-        status: newStatus,
-        resolution: resolution || action,
-        resolvedById: userId,
-        resolvedAt: new Date(),
-      },
-    });
-
-    // If buyer wins, refund the buyer
-    if (action === "resolve_buyer" && refundAmount > 0) {
-      await prisma.$transaction(async (tx) => {
-        // Refund buyer
-        await tx.transaction.create({
-          data: {
-            userId: dispute.order.userId,
-            amount: refundAmount,
-            type: "REFUND",
-            source: "REFUND",
-            note: `Dispute resolved in buyer's favor: ${dispute.order.product.name}`,
-          },
-        });
-
-        // Update order status
-        await tx.order.update({
-          where: { id: dispute.orderId },
-          data: { deliveryStatus: "DISPUTED" }, // Keep as disputed but resolved
-        });
-
-        // Return stock to seller
-        await tx.product.update({
-          where: { id: dispute.order.productId },
-          data: { stock: { increment: 1 } },
-        });
-      });
-    } else if (action === "resolve_seller") {
-      // Seller wins - confirm delivery
-      await prisma.order.update({
-        where: { id: dispute.orderId },
-        data: { deliveryStatus: "CONFIRMED", deliveryConfirmedAt: new Date() },
-      });
-    } else if (action === "close") {
-      await prisma.order.update({
-        where: { id: dispute.orderId },
-        data: { deliveryStatus: "PENDING" }, // Reset to pending
-      });
-    }
-
-    return NextResponse.json({ dispute: updatedDispute });
+    return NextResponse.json({ dispute: result });
   } catch (error) {
-    console.error("Resolve dispute error:", error);
-    return NextResponse.json({ error: "Failed to resolve dispute" }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Failed to resolve dispute";
+    const status = message === "Dispute not found" ? 404 : message === "Forbidden" ? 403 : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }

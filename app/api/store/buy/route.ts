@@ -1,94 +1,62 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { canAfford } from "@/lib/meritScore";
 
 export async function POST(request: Request) {
   const session = await auth();
-
-  if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
     const body = await request.json();
-    const { productId, userId } = body;
+    const productId = typeof body.productId === "string" ? body.productId : "";
+    const buyerId = (session.user as { id: string }).id;
+    if (!productId) return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
 
-    if (!productId || !userId) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
-
-    // Verify the user is buying for themselves (or is admin/teacher)
-    const userRole = (session.user as any).role;
-    if (userId !== (session.user as any).id && userRole !== "ADMIN" && userRole !== "TEACHER") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    // Check affordability first (outside transaction for quick fail)
-    const affordable = await canAfford(userId, productId);
-    if (!affordable) {
-      return NextResponse.json({ error: "Insufficient points" }, { status: 400 });
-    }
-
-    // Use a transaction to ensure atomicity
     const result = await prisma.$transaction(async (tx) => {
-      // Get product with lock
-      const product = await tx.product.findUnique({
-        where: { id: productId },
+      const product = await tx.product.findUnique({ where: { id: productId } });
+      if (!product || product.moderationStatus !== "APPROVED") throw new Error("Product is unavailable");
+      if (product.sellerId === buyerId) throw new Error("You cannot buy your own listing");
+      if (product.price <= 0 || product.stock < 1) throw new Error("Product is out of stock");
+
+      const balance = await tx.transaction.aggregate({
+        where: { userId: buyerId, isContested: false },
+        _sum: { amount: true },
       });
+      const points = balance._sum.amount ?? 0;
+      if (points < product.price) throw new Error("Insufficient points");
 
-      if (!product) {
-        throw new Error("Product not found");
-      }
-
-      if (product.stock <= 0) {
-        throw new Error("Product out of stock");
-      }
-
-      // Re-check balance inside transaction
-      const transactions = await tx.transaction.findMany({
-        where: { userId },
-      });
-      const balance = transactions.reduce((sum, t) => sum + t.amount, 0);
-
-      if (balance < product.price) {
-        throw new Error("Insufficient points");
-      }
-
-      // Decrease stock
-      await tx.product.update({
-        where: { id: productId },
+      const stock = await tx.product.updateMany({
+        where: { id: product.id, stock: { gte: 1 }, moderationStatus: "APPROVED" },
         data: { stock: { decrement: 1 } },
       });
+      if (stock.count !== 1) throw new Error("Product is out of stock");
 
-      // Create purchase transaction (negative amount) - STORE_PURCHASE source
-      const purchaseTx = await tx.transaction.create({
+      await tx.transaction.create({
         data: {
-          userId,
+          userId: buyerId,
           amount: -product.price,
           type: "STORE_PURCHASE",
-          note: `Purchased: ${product.name}`,
           source: "STORE_PURCHASE",
+          note: `Purchased: ${product.name}`,
         },
       });
 
-      // Create order record
-      await tx.order.create({
+      const order = await tx.order.create({
         data: {
-          userId,
-          productId,
+          userId: buyerId,
+          productId: product.id,
           quantity: 1,
           total: product.price,
-          commission: Math.round(product.price * (product.commissionRate || 0.05)),
+          commission: Math.round(product.price * (product.isStudentListing ? product.commissionRate : 0)),
         },
       });
-
-      return { purchaseTx, newBalance: balance - product.price };
-    });
+      return { order, newBalance: points - product.price };
+    }, { isolationLevel: "Serializable" });
 
     return NextResponse.json({ success: true, ...result });
   } catch (error) {
-    console.error("Purchase error:", error);
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Failed to purchase" }, { status: 400 });
+    const message = error instanceof Error ? error.message : "Failed to purchase";
+    const status = message === "Insufficient points" ? 400 : message === "Product is unavailable" ? 404 : 409;
+    return NextResponse.json({ error: message }, { status });
   }
 }

@@ -38,16 +38,24 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Order not in deliverable state" }, { status: 400 });
       }
 
-      // Create handshake - expires in 5 minutes
-      const handshake = await prisma.nFCHandshake.create({
-        data: {
-          buyerId: userId,
-          sellerId: order.product.sellerId,
-          orderId,
-          status: "PENDING",
-          expiresAt: new Date(Date.now() + 5 * 60 * 1000),
-        },
-      });
+      const handshake = await prisma.$transaction(async (tx) => {
+        const existing = await tx.nFCHandshake.findFirst({
+          where: { orderId, status: "PENDING", expiresAt: { gt: new Date() } },
+          orderBy: { createdAt: "desc" },
+        });
+        if (existing) return existing;
+        const created = await tx.nFCHandshake.create({
+          data: {
+            buyerId: userId,
+            sellerId: order.product.sellerId,
+            orderId,
+            status: "PENDING",
+            expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+          },
+        });
+        await tx.order.update({ where: { id: order.id }, data: { nfcHandshakeId: created.id } });
+        return created;
+      }, { isolationLevel: "Serializable" });
 
       return NextResponse.json({ handshake });
     }
@@ -55,15 +63,17 @@ export async function POST(request: Request) {
     if (action === "complete") {
       // Seller completes handshake by tapping their card
       // Request contains both card UIDs (buyer's and seller's)
-      if (!buyerCardUid || !sellerCardUid) {
+      if (!orderId || !buyerCardUid || !sellerCardUid) {
         return NextResponse.json({ error: "Both card UIDs required" }, { status: 400 });
       }
 
       // Find users by card UIDs
-      const buyerCard = await prisma.card.findUnique({ where: { uid: buyerCardUid } });
-      const sellerCard = await prisma.card.findUnique({ where: { uid: sellerCardUid } });
+      const [buyerCard, sellerCard] = await Promise.all([
+        prisma.card.findUnique({ where: { uid: buyerCardUid } }),
+        prisma.card.findUnique({ where: { uid: sellerCardUid } }),
+      ]);
 
-      if (!buyerCard || !sellerCard) {
+      if (!buyerCard || !sellerCard || buyerCard.blocked || sellerCard.blocked) {
         return NextResponse.json({ error: "Invalid card UIDs" }, { status: 400 });
       }
 
@@ -77,6 +87,7 @@ export async function POST(request: Request) {
         where: {
           buyerId: buyerCard.userId,
           sellerId: sellerCard.userId,
+          orderId,
           status: "PENDING",
           expiresAt: { gt: new Date() },
         },
@@ -87,9 +98,18 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "No pending handshake found or expired" }, { status: 404 });
       }
 
-      const completedHandshake = await prisma.nFCHandshake.update({
-        where: { id: pendingHandshake.id },
-        data: { status: "COMPLETED" },
+      const completedHandshake = await prisma.$transaction(async (tx) => {
+        const completed = await tx.nFCHandshake.updateMany({
+          where: { id: pendingHandshake.id, status: "PENDING", expiresAt: { gt: new Date() } },
+          data: { status: "COMPLETED" },
+        });
+        if (completed.count !== 1) throw new Error("Handshake expired or already completed");
+        const orderUpdated = await tx.order.updateMany({
+          where: { id: orderId, userId: buyerCard.userId, product: { sellerId: sellerCard.userId }, deliveryStatus: { in: ["PENDING", "DELIVERED"] } },
+          data: { deliveryStatus: "DELIVERED", deliveryMethod: "NFC_HANDOFF", nfcHandshakeId: pendingHandshake.id },
+        });
+        if (orderUpdated.count !== 1) throw new Error("Order is no longer eligible for NFC handoff");
+        return tx.nFCHandshake.findUniqueOrThrow({ where: { id: pendingHandshake.id } });
       });
 
       return NextResponse.json({ handshake: completedHandshake });

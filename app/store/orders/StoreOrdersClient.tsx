@@ -39,7 +39,6 @@ const statusLabels: Record<string, string> = {
 
 export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClientProps) {
   const [activeTab, setActiveTab] = useState<"purchases" | "sales">("purchases");
-  const [selectedOrder, setSelectedOrder] = useState<OrderWithRelations | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
 
@@ -61,7 +60,6 @@ export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClien
       }
 
       setMessage({ type: "success", text: "Action completed successfully" });
-      setSelectedOrder(result.order);
       window.location.reload();
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Error" });
@@ -71,17 +69,19 @@ export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClien
   };
 
   const handleMarkDelivered = (order: OrderWithRelations) => {
-    setSelectedOrder(order);
+    handleAction(order.id, "mark_delivered", { deliveryMethod: "IN_PERSON" });
   };
 
   const handleConfirmDelivery = async (order: OrderWithRelations) => {
-    // For NFC handoff, we'd need to initiate handshake first
-    // For now, allow direct confirmation for IN_PERSON
     const confirmed = window.confirm(
       `Confirm you received "${order.product?.name}"? This completes the transaction.`
     );
     if (confirmed) {
-      await handleAction(order.id, "confirm_delivery", { deliveryMethod: "IN_PERSON" });
+      const nfc = order.deliveryMethod === "NFC_HANDOFF";
+      await handleAction(order.id, "confirm_delivery", {
+        deliveryMethod: nfc ? "NFC_HANDOFF" : "IN_PERSON",
+        ...(nfc && order.nfcHandshakeId ? { nfcHandshakeId: order.nfcHandshakeId } : {}),
+      });
     }
   };
 
@@ -103,8 +103,31 @@ export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClien
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to initiate NFC");
 
-      setMessage({ type: "success", text: "NFC handshake initiated. Ask seller to tap their card." });
-      setSelectedOrder({ ...order, nfcHandshakeId: data.handshake.id });
+      window.alert("NFC handoff requested. Ask the seller to refresh their orders and scan both cards within five minutes.");
+      window.location.reload();
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "Error" });
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  const handleCompleteNFC = async (order: OrderWithRelations) => {
+    const buyerCardUid = window.prompt("Scan or enter the buyer's card UID:");
+    if (!buyerCardUid) return;
+    const sellerCardUid = window.prompt("Scan or enter your seller card UID:");
+    if (!sellerCardUid) return;
+    setLoading(order.id);
+    try {
+      const res = await fetch("/api/nfc/handshake", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "complete", orderId: order.id, buyerCardUid, sellerCardUid }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to complete NFC handoff");
+      setMessage({ type: "success", text: "NFC handoff verified. The buyer can now confirm receipt." });
+      window.location.reload();
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Error" });
     } finally {
@@ -118,9 +141,9 @@ export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClien
     const otherParty = isPurchase ? product?.seller : order.user;
 
     const canMarkDelivered = !isPurchase && status === "PENDING";
-    const canConfirmDelivery = isPurchase && (status === "DELIVERED" || status === "PENDING");
+    const canConfirmDelivery = isPurchase && status === "DELIVERED";
     const canDispute = (isPurchase || !isPurchase) && status !== "CONFIRMED" && status !== "DISPUTED";
-    const canNFC = isPurchase && (status === "PENDING" || status === "DELIVERED");
+    const canNFC = isPurchase && !order.nfcHandshakeId && (status === "PENDING" || status === "DELIVERED");
 
     return (
       <div key={order.id} className="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 overflow-hidden">
@@ -163,6 +186,15 @@ export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClien
                 className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 disabled:opacity-50"
               >
                 Mark Delivered
+              </button>
+            )}
+            {!isPurchase && (status === "PENDING" || status === "DELIVERED") && order.nfcHandshakeId && (
+              <button
+                onClick={() => handleCompleteNFC(order)}
+                disabled={loading === order.id}
+                className="px-3 py-1.5 bg-purple-600 text-white text-sm rounded-lg hover:bg-purple-700 disabled:opacity-50"
+              >
+                Complete NFC Handoff
               </button>
             )}
             {canConfirmDelivery && (

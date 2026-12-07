@@ -69,132 +69,80 @@ export async function PATCH(
   try {
     const body = await request.json();
     const { action, nfcHandshakeId, deliveryMethod } = body;
+    const result = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.findUnique({ where: { id }, include: { product: true } });
+      if (!order) throw new Error("Order not found");
+      const isBuyer = order.userId === userId;
+      const isSeller = order.product.sellerId === userId;
 
-    const order = await prisma.order.findUnique({
-      where: { id },
-      include: { product: true },
-    });
-
-    if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
-    }
-
-    const isBuyer = order.userId === userId;
-    const isSeller = order.product.sellerId === userId;
-
-    // Handle different actions
-    if (action === "mark_delivered") {
-      // Seller marks as delivered
-      if (!isSeller) {
-        return NextResponse.json({ error: "Only seller can mark as delivered" }, { status: 403 });
-      }
-
-      if (order.deliveryStatus !== "PENDING") {
-        return NextResponse.json({ error: "Order already delivered or confirmed" }, { status: 400 });
-      }
-
-      const updatedOrder = await prisma.order.update({
-        where: { id },
-        data: {
-          deliveryStatus: "DELIVERED",
-          deliveryMethod: deliveryMethod || "IN_PERSON",
-          nfcHandshakeId: nfcHandshakeId || null,
-        },
-      });
-
-      return NextResponse.json({ order: updatedOrder });
-    }
-
-    if (action === "confirm_delivery") {
-      // Buyer confirms delivery (completes the transaction)
-      if (!isBuyer) {
-        return NextResponse.json({ error: "Only buyer can confirm delivery" }, { status: 403 });
-      }
-
-      if (order.deliveryStatus !== "DELIVERED" && order.deliveryStatus !== "PENDING") {
-        return NextResponse.json({ error: "Order not in deliverable state" }, { status: 400 });
-      }
-
-      // If NFC handoff, verify the handshake
-      if (deliveryMethod === "NFC_HANDOFF" && nfcHandshakeId) {
-        // Verify NFC handshake - both parties tapped cards
-        const handshake = await prisma.nFCHandshake.findUnique({
-          where: { id: nfcHandshakeId },
+      if (action === "mark_delivered") {
+        if (!isSeller) throw new Error("Only seller can mark as delivered");
+        const updated = await tx.order.updateMany({
+          where: { id, deliveryStatus: "PENDING" },
+          data: { deliveryStatus: "DELIVERED", deliveryMethod: deliveryMethod === "DIGITAL" ? "DIGITAL" : "IN_PERSON" },
         });
+        if (updated.count !== 1) throw new Error("Order is no longer pending");
+        return tx.order.findUniqueOrThrow({ where: { id } });
+      }
 
-        if (!handshake || handshake.buyerId !== userId || handshake.sellerId !== order.product.sellerId) {
-          return NextResponse.json({ error: "Invalid NFC handshake" }, { status: 400 });
+      if (action === "confirm_delivery") {
+        if (!isBuyer) throw new Error("Only buyer can confirm delivery");
+        const method = deliveryMethod ?? order.deliveryMethod ?? "IN_PERSON";
+        if (method !== "IN_PERSON" && method !== "DIGITAL" && method !== "NFC_HANDOFF") throw new Error("Invalid delivery method");
+        if (order.deliveryStatus !== "DELIVERED") {
+          throw new Error("Order not in deliverable state");
         }
 
-        if (handshake.status !== "COMPLETED") {
-          return NextResponse.json({ error: "NFC handshake not completed" }, { status: 400 });
+        if (method === "NFC_HANDOFF") {
+          const handshakeId = nfcHandshakeId ?? order.nfcHandshakeId;
+          if (!handshakeId) throw new Error("NFC handshake is required");
+          const consumed = await tx.nFCHandshake.updateMany({
+            where: {
+              id: handshakeId, orderId: id, buyerId: userId, sellerId: order.product.sellerId,
+              status: "COMPLETED",
+            },
+            data: { status: "USED", usedAt: new Date() },
+          });
+          if (consumed.count !== 1) throw new Error("NFC handshake is invalid, expired, or already used");
         }
 
-        // Mark handshake as used
-        await prisma.nFCHandshake.update({
-          where: { id: nfcHandshakeId },
-          data: { status: "USED", usedAt: new Date() },
+        const updated = await tx.order.updateMany({
+          where: { id, deliveryStatus: order.deliveryStatus },
+          data: { deliveryStatus: "CONFIRMED", deliveryConfirmedAt: new Date(), deliveryMethod: method, nfcHandshakeId: method === "NFC_HANDOFF" ? nfcHandshakeId ?? order.nfcHandshakeId : order.nfcHandshakeId },
         });
+        if (updated.count !== 1) throw new Error("Order state changed; reload and try again");
+        const sellerAmount = order.total - order.commission;
+        if (sellerAmount > 0) {
+          await tx.transaction.create({
+            data: {
+              userId: order.product.sellerId, amount: sellerAmount, type: "PEER_SALE",
+              source: "PEER_TRANSFER", validationMethod: "PEER_AGREEMENT",
+              note: `Sale payout for order ${order.id}`,
+              metadata: { orderId: order.id, commission: order.commission },
+            },
+          });
+        }
+        return tx.order.findUniqueOrThrow({ where: { id } });
       }
 
-      const updatedOrder = await prisma.order.update({
-        where: { id },
-        data: {
-          deliveryStatus: "CONFIRMED",
-          deliveryConfirmedAt: new Date(),
-          deliveryMethod: deliveryMethod || order.deliveryMethod,
-          nfcHandshakeId: nfcHandshakeId || order.nfcHandshakeId,
-        },
-      });
-
-      // Release commission to seller (seller already received payment minus commission at purchase)
-      // The commission was already deducted at purchase time
-
-      return NextResponse.json({ order: updatedOrder });
-    }
-
-    if (action === "open_dispute") {
-      // Either party can open a dispute
-      if (!isBuyer && !isSeller) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      if (action === "open_dispute") {
+        if (!isBuyer && !isSeller) throw new Error("Forbidden");
+        if (order.deliveryStatus === "CONFIRMED" || order.deliveryStatus === "DISPUTED") throw new Error("Order cannot be disputed in its current state");
+        if (await tx.dispute.findUnique({ where: { orderId: id }, select: { id: true } })) throw new Error("This order already has a dispute");
+        const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 1000) : "";
+        if (!reason) throw new Error("Dispute reason required");
+        const updated = await tx.order.updateMany({ where: { id, deliveryStatus: order.deliveryStatus }, data: { deliveryStatus: "DISPUTED" } });
+        if (updated.count !== 1) throw new Error("Order state changed; reload and try again");
+        await tx.dispute.create({ data: { orderId: id, openedById: userId, reason } });
+        return tx.order.findUniqueOrThrow({ where: { id } });
       }
 
-      if (order.deliveryStatus === "DISPUTED") {
-        return NextResponse.json({ error: "Dispute already open" }, { status: 400 });
-      }
-
-      if (order.deliveryStatus === "CONFIRMED") {
-        return NextResponse.json({ error: "Cannot dispute confirmed order" }, { status: 400 });
-      }
-
-      const { reason } = body;
-      if (!reason) {
-        return NextResponse.json({ error: "Dispute reason required" }, { status: 400 });
-      }
-
-      const updatedOrder = await prisma.order.update({
-        where: { id },
-        data: {
-          deliveryStatus: "DISPUTED",
-        },
-      });
-
-      // Create dispute record
-      await prisma.dispute.create({
-        data: {
-          orderId: id,
-          openedById: userId,
-          reason,
-          status: "OPEN",
-        },
-      });
-
-      return NextResponse.json({ order: updatedOrder });
-    }
-
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+      throw new Error("Invalid action");
+    }, { isolationLevel: "Serializable" });
+    return NextResponse.json({ order: result });
   } catch (error) {
-    console.error("Order action error:", error);
-    return NextResponse.json({ error: "Failed to process order action" }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Failed to process order action";
+    const status = message === "Order not found" ? 404 : message === "Forbidden" || message.startsWith("Only ") ? 403 : 400;
+    return NextResponse.json({ error: message }, { status });
   }
 }
