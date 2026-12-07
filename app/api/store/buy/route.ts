@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { canAfford } from "@/lib/meritScore";
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -23,6 +24,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
+    // Check affordability first (outside transaction for quick fail)
+    const affordable = await canAfford(userId, productId);
+    if (!affordable) {
+      return NextResponse.json({ error: "Insufficient points" }, { status: 400 });
+    }
+
     // Use a transaction to ensure atomicity
     const result = await prisma.$transaction(async (tx) => {
       // Get product with lock
@@ -38,7 +45,7 @@ export async function POST(request: Request) {
         throw new Error("Product out of stock");
       }
 
-      // Calculate user balance
+      // Re-check balance inside transaction
       const transactions = await tx.transaction.findMany({
         where: { userId },
       });
@@ -54,13 +61,14 @@ export async function POST(request: Request) {
         data: { stock: { decrement: 1 } },
       });
 
-      // Create purchase transaction (negative amount)
+      // Create purchase transaction (negative amount) - STORE_PURCHASE source
       const purchaseTx = await tx.transaction.create({
         data: {
           userId,
           amount: -product.price,
-          type: "STORE",
+          type: "STORE_PURCHASE",
           note: `Purchased: ${product.name}`,
+          source: "STORE_PURCHASE",
         },
       });
 
@@ -71,6 +79,7 @@ export async function POST(request: Request) {
           productId,
           quantity: 1,
           total: product.price,
+          commission: Math.round(product.price * (product.commissionRate || 0.05)),
         },
       });
 

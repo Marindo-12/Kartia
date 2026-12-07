@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { TransactionTable } from "@/components/TransactionTable";
 import { BalanceCard } from "@/components/BalanceCard";
 import { SimulateScanButton } from "@/components/SimulateScanButton";
+import { getUserBalance } from "@/lib/meritScore";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -12,22 +13,25 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: (session.user as any).id },
-    include: {
-      cards: true,
-      txs: {
-        orderBy: { createdAt: "desc" },
-        take: 50,
+  const userId = (session.user as any).id;
+
+  const [user, balanceData] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        cards: true,
+        txs: {
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        },
       },
-    },
-  });
+    }),
+    getUserBalance(userId),
+  ]);
 
   if (!user) {
     redirect("/login");
   }
-
-  const balance = user.txs.reduce((sum, tx) => sum + tx.amount, 0);
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
@@ -54,13 +58,18 @@ export default async function DashboardPage() {
             Welcome, {user.name}
           </h2>
           <p className="text-zinc-500 dark:text-zinc-400">
-            Your points balance and transaction history
+            Your points balance, merit score, and transaction history
           </p>
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
           <div className="md:col-span-2">
-            <BalanceCard balance={balance} />
+            <BalanceCard
+              balance={balanceData.points}
+              meritScore={balanceData.meritScore}
+              level={balanceData.level}
+              levelProgress={balanceData.levelProgress}
+            />
             <TransactionTable transactions={user.txs} />
           </div>
           <div>
