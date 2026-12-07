@@ -1,0 +1,80 @@
+import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { NextResponse } from "next/server";
+
+const eventTypes = ["HACKATHON", "CHALLENGE", "QUIZ", "PROJECT_CONTEST", "WORKSHOP"];
+const audiences = ["ALL", "UNIVERSITY", "HIGH_SCHOOL"];
+
+export async function GET() {
+  const session = await auth();
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const actor = session.user as { id: string; role?: string };
+
+  try {
+    const where = actor.role === "ADMIN"
+      ? {}
+      : actor.role === "COMPANY"
+        ? { company: { createdById: actor.id } }
+        : { status: "PUBLISHED", endDate: { gte: new Date() } };
+    const events = await prisma.companyEvent.findMany({
+      where,
+      include: {
+        company: { select: { id: true, name: true, logoUrl: true } },
+        _count: { select: { participations: true } },
+        participations: { where: { userId: actor.id }, select: { id: true, status: true, submissionUrl: true, awardedPoints: true } },
+      },
+      orderBy: { startDate: "asc" },
+    });
+    return NextResponse.json({ events });
+  } catch {
+    return NextResponse.json({ error: "Failed to load events" }, { status: 500 });
+  }
+}
+
+export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const actor = session.user as { id: string; role?: string };
+  if (actor.role !== "COMPANY" && actor.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  try {
+    const body = await request.json();
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const description = typeof body.description === "string" ? body.description.trim() : "";
+    const startDate = new Date(body.startDate);
+    const endDate = new Date(body.endDate);
+    const eventType = body.eventType;
+    const audience = body.targetAudience ?? "ALL";
+    const budgetMAD = body.budgetMAD;
+    if (!body.companyId || !title || !description || title.length > 140 || description.length > 5000) {
+      return NextResponse.json({ error: "Company, title, and description are required" }, { status: 400 });
+    }
+    if (!Number.isFinite(startDate.getTime()) || !Number.isFinite(endDate.getTime()) || endDate <= startDate) {
+      return NextResponse.json({ error: "Event dates are invalid" }, { status: 400 });
+    }
+    if (!eventTypes.includes(eventType) || !audiences.includes(audience) || !Number.isSafeInteger(budgetMAD) || budgetMAD < 0) {
+      return NextResponse.json({ error: "Event type, audience, or budget is invalid" }, { status: 400 });
+    }
+    const maxParticipants = body.maxParticipants ?? null;
+    if (maxParticipants !== null && (!Number.isSafeInteger(maxParticipants) || maxParticipants < 1 || maxParticipants > 10000)) {
+      return NextResponse.json({ error: "Participant limit must be between 1 and 10,000" }, { status: 400 });
+    }
+    const company = await prisma.company.findFirst({
+      where: { id: body.companyId, isActive: true, ...(actor.role === "ADMIN" ? {} : { createdById: actor.id }) },
+      select: { id: true },
+    });
+    if (!company) return NextResponse.json({ error: "Company not found" }, { status: 404 });
+
+    const event = await prisma.companyEvent.create({
+      data: {
+        companyId: company.id, title, description, eventType, startDate, endDate,
+        targetAudience: audience, maxParticipants, budgetMAD,
+        status: "DRAFT",
+        prizePool: body.prizePool && typeof body.prizePool === "object" ? body.prizePool : undefined,
+      },
+    });
+    return NextResponse.json({ event }, { status: 201 });
+  } catch {
+    return NextResponse.json({ error: "Failed to create event" }, { status: 500 });
+  }
+}
