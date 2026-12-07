@@ -74,8 +74,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             note: `Award for ${event.title}${award.rank ? ` (rank ${award.rank})` : " (participant)"}`,
             metadata: { eventId: event.id, rank: award.rank ?? null, prize: prizeName },
           } });
-          const user = await tx.user.findUniqueOrThrow({ where: { id: award.userId }, select: { meritScore: true } });
-          const meritScore = user.meritScore + (points as number);
+          const meritLedger = await tx.transaction.aggregate({
+            where: {
+              userId: award.userId,
+              isContested: false,
+              amount: { gt: 0 },
+              source: { in: ["PRESENCE", "PUNCTUALITY", "ACADEMIC_RESULT", "SCHOOL_ACTIVITY", "CERTIFICATE", "COMPANY_CHALLENGE", "POSITIVE_BEHAVIOR", "SERIES_BONUS"] },
+            },
+            _sum: { amount: true },
+          });
+          const meritScore = meritLedger._sum.amount ?? 0;
           await tx.user.update({ where: { id: award.userId }, data: { meritScore, level: calculateUserLevel(meritScore) } });
         }
         outcomes.push({ userId: award.userId, rank: award.rank ?? null, points, prize: prizeName });
