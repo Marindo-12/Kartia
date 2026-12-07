@@ -12,28 +12,86 @@ enum Role {
   ADMIN
   CLUB
   VENDOR
+  PARENT
+  COMPANY
+}
+
+enum TransactionSource {
+  PRESENCE
+  PUNCTUALITY
+  ACADEMIC_RESULT
+  SCHOOL_ACTIVITY
+  CERTIFICATE
+  COMPANY_CHALLENGE
+  POSITIVE_BEHAVIOR
+  STORE_PURCHASE
+  VENDOR_PAYMENT
+  PEER_TRANSFER
+  REFUND
+  ADMIN_ADJUSTMENT
+  SERIES_BONUS
+}
+
+enum ValidationMethod {
+  AUTO_SCAN
+  TEACHER_MANUAL
+  SYSTEM_CALCULATED
+  ADMIN_MANUAL
+  COMPANY_RANKING
+  PEER_AGREEMENT
+}
+
+enum UserLevel {
+  BRONZE
+  SILVER
+  GOLD
 }
 
 model User {
-  id        String   @id @default(cuid())
-  name      String
-  email     String   @unique
-  password  String
-  role      Role     @default(STUDENT)
-  cards     Card[]
-  txs       Transaction[]
-  products  Product[]     @relation("ProductSeller")
-  orders    Order[]
-  certificates Certificate[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                      String   @id @default(cuid())
+  name                    String
+  email                   String   @unique
+  password                String
+  role                    Role     @default(STUDENT)
+  meritScore              Int      @default(0)
+  level                   UserLevel @default(BRONZE)
+  schoolLevel             String?  // PRIMARY, MIDDLE, HIGH, UNIVERSITY
+  birthDate               DateTime?
+  parentId                String?
+  parent                  User?    @relation("ParentChild", fields: [parentId], references: [id], map: "User_parent_fkey")
+  children                User[]   @relation("ParentChild")
+  cards                   Card[]   @relation("UserCards")
+  txs                     Transaction[] @relation("UserTransactions")
+  validatedTransactions   Transaction[] @relation("ValidatedTransactions")
+  products                Product[]     @relation("ProductSeller")
+  moderatedProducts       Product[]     @relation("ModeratedProducts")
+  orders                  Order[]       @relation("UserOrders")
+  certificates            Certificate[] @relation("UserCertificates")
+  attendances             Attendance[]  @relation("UserAttendances")
+  validatedAttendances    Attendance[]  @relation("ValidatedAttendances")
+  contestations           Contestation[] @relation("UserContestations")
+  reviewedContestations   Contestation[] @relation("ReviewedContestations")
+  ruleBudgets             RuleBudget[]  @relation("TeacherRuleBudgets")
+  createdRules            Rule[]        @relation("CreatedRules")
+  auditLogs               AuditLog[]    @relation("AuditLogs")
+  createdCompanies        Company[]     @relation("CreatedCompanies")
+  parentProfile           ParentProfile? @relation("ParentProfile")
+  streak                  Streak?       @relation("UserStreak")
+  missions                UserMission[] @relation("UserMissions")
+  ledTeams                Team[]        @relation("TeamLeader")
+  teamMemberships         TeamMember[]  @relation("TeamMemberships")
+  accessLogs              AccessLog[]   @relation("UserAccessLogs")
+  merchantTransactions    MerchantTransaction[] @relation("MerchantTransactions")
+  eventParticipations     EventParticipation[] @relation("EventParticipations")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 }
 
 model Card {
   id        String   @id @default(cuid())
   uid       String   @unique
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
+  user      User     @relation("UserCards", fields: [userId], references: [id])
   blocked   Boolean  @default(false)
   design    String   @default("b")
   createdAt DateTime @default(now())
@@ -41,15 +99,269 @@ model Card {
 }
 
 model Transaction {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  amount    Int
-  type      String
-  note      String?
-  createdAt DateTime @default(now())
+  id                String            @id @default(cuid())
+  userId            String
+  user              User              @relation("UserTransactions", fields: [userId], references: [id])
+  amount            Int
+  type              String
+  note              String?
+  source            TransactionSource @default(ADMIN_ADJUSTMENT)
+  validatorId       String?
+  validator         User?             @relation("ValidatedTransactions", fields: [validatorId], references: [id])
+  validationMethod  ValidationMethod  @default(ADMIN_MANUAL)
+  ruleId            String?
+  rule              Rule?             @relation("RuleTransactions", fields: [ruleId], references: [id])
+  metadata          Json?
+  isContested       Boolean           @default(false)
+  contestedAt       DateTime?
+  contestationNote  String?
+  contestation      Contestation?     @relation("ContestationTransaction")
+  createdAt         DateTime          @default(now())
+
+  @@index([userId, createdAt])
+  @@index([source])
+  @@index([validatorId])
+  @@index([ruleId])
 }
 
+model Certificate {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation("UserCertificates", fields: [userId], references: [id])
+  title         String
+  fileUrl       String
+  points        Int      @default(0)
+  verified      Boolean  @default(false)
+  issuedBy      String?  // Who issued: teacher, admin, company, establishment
+  issuerId      String?  // User ID of issuer
+  digitalSig    String?  // Digital signature for verification
+  templateId    String?  // Certificate template used
+  metadata      Json?    // Additional data (skills, project details, etc.)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([verified])
+}
+
+enum RuleHierarchy {
+  PLATFORM
+  ESTABLISHMENT
+  DEPARTMENT
+  TEACHER_COURSE
+}
+
+enum RuleEventType {
+  PRESENCE_ON_TIME
+  LATE_5_10
+  LATE_11_20
+  LATE_21_30
+  ABSENCE
+  ABSENCE_JUSTIFIED
+  GRADE_EXCELLENT
+  GRADE_GOOD
+  GRADE_IMPROVEMENT
+  PROJECT_COMPLETED
+  HACKATHON_PARTICIPATION
+  HACKATHON_WINNER
+  CLUB_ACTIVITY
+  VOLUNTEERING
+  TUTORING
+  ECO_GESTURE
+  POSITIVE_BEHAVIOR
+  SERIES_BONUS
+}
+
+model Rule {
+  id              String        @id @default(cuid())
+  name            String
+  description     String?
+  eventType       RuleEventType
+  hierarchy       RuleHierarchy @default(TEACHER_COURSE)
+  establishmentId String?
+  departmentId    String?
+  teacherId       String?
+  courseId        String?
+  points          Int           // Can be negative for penalties
+  conditions      Json?         // Additional conditions (e.g., minGrade, consecutiveDays)
+  isActive        Boolean       @default(true)
+  validFrom       DateTime      @default(now())
+  validUntil      DateTime?
+  createdById     String
+  createdBy       User          @relation("CreatedRules", fields: [createdById], references: [id])
+  budgets         RuleBudget[]
+  attendances     Attendance[]
+  transactions    Transaction[] @relation("RuleTransactions")
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([hierarchy, establishmentId, departmentId, teacherId, courseId])
+  @@index([eventType])
+  @@index([isActive])
+}
+
+model RuleBudget {
+  id        String   @id @default(cuid())
+  ruleId    String
+  rule      Rule     @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  teacherId String
+  teacher   User     @relation("TeacherRuleBudgets", fields: [teacherId], references: [id])
+  dailyCap  Int      @default(500)
+  weeklyCap Int      @default(2000)
+  monthlyCap Int     @default(5000)
+  usedToday Int      @default(0)
+  usedWeek  Int      @default(0)
+  usedMonth Int      @default(0)
+  lastReset DateTime @default(now())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ruleId, teacherId])
+  @@index([teacherId])
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation("UserAttendances", fields: [userId], references: [id])
+  ruleId    String?
+  rule      Rule?    @relation(fields: [ruleId], references: [id])
+  sessionId String   // Unique session identifier (date + course)
+  courseId  String?
+  courseName String?
+  status    String   // PRESENT, LATE_5_10, LATE_11_20, LATE_21_30, ABSENT, JUSTIFIED
+  points    Int      @default(0)
+  scannedAt DateTime?
+  validatedById String?
+  validatedBy User?  @relation("ValidatedAttendances", fields: [validatedById], references: [id])
+  metadata  Json?    // Location, device info, etc.
+  createdAt DateTime @default(now())
+
+  @@unique([userId, sessionId])
+  @@index([userId, createdAt])
+  @@index([sessionId])
+  @@index([ruleId])
+}
+
+model Contestation {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation("UserContestations", fields: [userId], references: [id])
+  transactionId String   @unique
+  transaction   Transaction @relation("ContestationTransaction", fields: [transactionId], references: [id], onDelete: Cascade)
+  reason        String
+  status        String   @default("PENDING") // PENDING, ACCEPTED, REJECTED
+  reviewedById  String?
+  reviewedBy    User?    @relation("ReviewedContestations", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  reviewNote    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  actorId       String   // Who made the change
+  actor         User     @relation("AuditLogs", fields: [actorId], references: [id])
+  action        String   // CREATE, UPDATE, DELETE, BLOCK, UNBLOCK, VERIFY, etc.
+  entityType    String   // User, Card, Transaction, Rule, Certificate, Product, etc.
+  entityId      String
+  oldValues     Json?
+  newValues     Json?
+  reason        String?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
+
+  @@index([actorId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+// Company Module
+model Company {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  website     String?
+  logoUrl     String?
+  contactEmail String?
+  isActive    Boolean  @default(true)
+  createdById String
+  createdBy   User     @relation("CreatedCompanies", fields: [createdById], references: [id])
+  events      CompanyEvent[]      @relation("CompanyEvents")
+  jobOffers   JobOffer[]          @relation("JobOffers")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model CompanyEvent {
+  id              String   @id @default(cuid())
+  companyId       String
+  company         Company  @relation("CompanyEvents", fields: [companyId], references: [id], onDelete: Cascade)
+  title           String
+  description     String?
+  eventType       String   // HACKATHON, CHALLENGE, QUIZ, PROJECT_CONTEST, WORKSHOP
+  startDate       DateTime
+  endDate         DateTime
+  maxParticipants Int?
+  targetAudience  String? // UNIVERSITY, HIGH_SCHOOL, ALL
+  status          String   @default("DRAFT") // DRAFT, PUBLISHED, ONGOING, COMPLETED, CANCELLED
+  prizePool       Json?    // {1st: {points: 1000, realPrize: "..."}, 2nd: {...}, participants: {...}}
+  budgetMAD       Int      // Company pays this to Kartia
+  participations  EventParticipation[] @relation("EventParticipations")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([status])
+  @@index([startDate])
+}
+
+model EventParticipation {
+  id              String   @id @default(cuid())
+  eventId         String
+  event           CompanyEvent @relation("EventParticipations", fields: [eventId], references: [id], onDelete: Cascade)
+  userId          String
+  user            User     @relation("EventParticipations", fields: [userId], references: [id])
+  rank            Int?
+  score           Int?
+  submissionUrl   String?
+  awardedPoints   Int      @default(0)
+  awardedPrize    String?
+  status          String   @default("REGISTERED") // REGISTERED, SUBMITTED, EVALUATED, AWARDED
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@unique([eventId, userId])
+  @@index([userId])
+  @@index([eventId])
+}
+
+model JobOffer {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation("JobOffers", fields: [companyId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  type        String   // INTERNSHIP, FULL_TIME, PART_TIME, APPRENTICESHIP
+  location    String?
+  remote      Boolean  @default(false)
+  salaryMin   Int?
+  salaryMax   Int?
+  requirements String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([isActive])
+}
+
+// Student-to-Student Store
 model Product {
   id          String   @id @default(cuid())
   name        String
@@ -58,29 +370,220 @@ model Product {
   stock       Int      @default(0)
   sellerId    String
   seller      User     @relation("ProductSeller", fields: [sellerId], references: [id])
-  orders      Order[]
+  category    String?  // BOOKS, CREATIONS, SERVICES, TICKETS, OTHER
+  isStudentListing Boolean @default(false)
+  moderationStatus String @default("APPROVED") // PENDING, APPROVED, REJECTED
+  moderatedById String?
+  moderatedBy  User?    @relation("ModeratedProducts", fields: [moderatedById], references: [id])
+  moderatedAt  DateTime?
+  rejectionReason String?
+  commissionRate Float @default(0.05) // 5% commission on student sales
+  images      String[] // Image URLs
+  orders      Order[]  @relation("ProductOrders")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([sellerId])
+  @@index([category])
+  @@index([moderationStatus])
+}
+
+model Order {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation("UserOrders", fields: [userId], references: [id])
+  productId     String
+  product       Product  @relation("ProductOrders", fields: [productId], references: [id])
+  quantity      Int      @default(1)
+  total         Int
+  commission    Int      @default(0) // Points taken as commission
+  deliveryStatus String  @default("PENDING") // PENDING, DELIVERED, CONFIRMED, DISPUTED
+  deliveryConfirmedAt DateTime?
+  deliveryMethod String? // NFC_HANDOFF, IN_PERSON, DIGITAL
+  nfcHandshakeId String? // For NFC delivery confirmation
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([userId])
+  @@index([productId])
+}
+
+// Parent & Minor Features
+model ParentProfile {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation("ParentProfile", fields: [userId], references: [id], onDelete: Cascade)
+  phone         String?
+  notifications Boolean  @default(true)
+  spendLimitDaily Int?
+  spendLimitMonthly Int?
+  blockedCategories String[] // Categories child cannot buy from
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+// Gamification
+model UserLevelConfig {
+  id          String   @id @default(cuid())
+  level       UserLevel @unique
+  minMeritScore Int
+  maxMeritScore Int?
+  perks       Json?    // Special privileges per level
+  badgeUrl    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
 
-model Order {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  productId String
-  product   Product  @relation(fields: [productId], references: [id])
-  quantity  Int      @default(1)
-  total     Int
-  createdAt DateTime @default(now())
+model Streak {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  user          User     @relation("UserStreak", fields: [userId], references: [id], onDelete: Cascade)
+  currentStreak Int      @default(0)
+  longestStreak Int      @default(0)
+  lastActivityDate DateTime?
+  streakType    String   @default("ATTENDANCE") // ATTENDANCE, LOGIN, ACTIVITY
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 }
 
-model Certificate {
+model Season {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  startDate   DateTime
+  endDate     DateTime
+  rewards     Json?    // Rewards for milestones
+  isActive    Boolean  @default(false)
+  missions    Mission[] @relation("SeasonMissions")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Mission {
+  id          String   @id @default(cuid())
+  seasonId    String?
+  season      Season?  @relation("SeasonMissions", fields: [seasonId], references: [id], onDelete: SetNull)
+  title       String
+  description String?
+  type        String   // DAILY, WEEKLY, SEASONAL, SPECIAL
+  requirements Json    // {type: "ATTENDANCE", count: 5, period: "WEEK"}
+  rewardPoints Int     @default(0)
+  rewardMerit  Int     @default(0)
+  rewardItems  Json?   // Items or badges
+  isActive    Boolean  @default(true)
+  userMissions UserMission[] @relation("MissionUserMissions")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserMission {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation("UserMissions", fields: [userId], references: [id], onDelete: Cascade)
+  missionId   String
+  mission     Mission  @relation("MissionUserMissions", fields: [missionId], references: [id], onDelete: Cascade)
+  progress    Json     // Current progress toward requirements
+  completed   Boolean  @default(false)
+  completedAt DateTime?
+  claimed     Boolean  @default(false)
+  claimedAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([userId, missionId])
+  @@index([userId])
+  @@index([missionId])
+}
+
+model Team {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  type        String   // CLUB, CLASS, PROJECT_GROUP, HOUSE
+  leaderId    String
+  leader      User     @relation("TeamLeader", fields: [leaderId], references: [id])
+  members     TeamMember[]
+  points      Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model TeamMember {
   id        String   @id @default(cuid())
+  teamId    String
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
   userId    String
-  user      User     @relation(fields: [userId], references: [id])
-  title     String
-  fileUrl   String
-  points    Int      @default(0)
-  verified  Boolean  @default(false)
-  createdAt DateTime @default(now())
+  user      User     @relation("TeamMemberships", fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("MEMBER") // LEADER, OFFICER, MEMBER
+  joinedAt  DateTime @default(now())
+
+  @@unique([teamId, userId])
+  @@index([userId])
+}
+
+// Access Control & Partners
+model AccessPoint {
+  id          String   @id @default(cuid())
+  name        String
+  type        String   // DOOR, LIBRARY, PRINTER, SPORTS, DORMITORY, CAFETERIA, BUS
+  location    String?
+  readerId    String?  // NFC reader identifier
+  isActive    Boolean  @default(true)
+  requiredRole String? // Minimum role required
+  metadata    Json?    // Config: max capacity, hours, etc.
+  accessLogs  AccessLog[] @relation("AccessPointLogs")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AccessLog {
+  id            String   @id @default(cuid())
+  accessPointId String
+  accessPoint   AccessPoint @relation("AccessPointLogs", fields: [accessPointId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation("UserAccessLogs", fields: [userId], references: [id])
+  cardUid       String
+  granted       Boolean
+  reason        String?  // If denied: reason
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  @@index([accessPointId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model MerchantPartner {
+  id              String   @id @default(cuid())
+  name            String
+  category        String   // CAFE, BOOKSTORE, TRANSPORT, GYM, RESTAURANT, OTHER
+  description     String?
+  contactEmail    String?
+  phone           String?
+  address         String?
+  commissionRate  Float @default(0.10) // 10% commission on points spent
+  monthlyFee      Int      @default(0)    // Or monthly subscription
+  isActive        Boolean  @default(true)
+  qrCode          String?  // Merchant's QR for receiving points
+  transactions    MerchantTransaction[] @relation("MerchantTransactions")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model MerchantTransaction {
+  id            String   @id @default(cuid())
+  merchantId    String
+  merchant      MerchantPartner @relation("MerchantTransactions", fields: [merchantId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User     @relation("MerchantTransactions", fields: [userId], references: [id])
+  amount        Int      // Negative (points spent)
+  type          String   @default("MERCHANT_PAYMENT")
+  note          String?
+  commission    Int      // Commission taken by platform
+  externalRef   String?  // Merchant's internal reference
+  createdAt     DateTime @default(now())
+
+  @@index([merchantId])
+  @@index([userId])
+  @@index([createdAt])
 }

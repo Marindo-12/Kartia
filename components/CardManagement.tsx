@@ -2,15 +2,24 @@
 
 import { useState } from "react";
 
+interface Card {
+  id: string;
+  uid: string;
+  userId: string;
+  user?: { name: string; email: string };
+  design: string;
+  blocked: boolean;
+}
+
 interface CardManagementProps {
-  cards: any[];
+  cards: Card[];
   users: any[];
 }
 
 export function CardManagement({ cards, users }: CardManagementProps) {
   const [showModal, setShowModal] = useState(false);
-  const [editingCard, setEditingCard] = useState<any | null>(null);
-  const [newCard, setNewCard] = useState({ uid: "", userId: "", design: "b" });
+  const [editingCard, setEditingCard] = useState<Card | null>(null);
+  const [newCard, setNewCard] = useState<Card>({ id: "", uid: "", userId: "", design: "b", blocked: false });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,9 +38,9 @@ export function CardManagement({ cards, users }: CardManagementProps) {
     }
   };
 
-  const handleEdit = (card: any) => {
+  const handleEdit = (card: Card) => {
     setEditingCard(card);
-    setNewCard({ uid: card.uid, userId: card.userId, design: card.design, blocked: card.blocked });
+    setNewCard({ id: card.id, uid: card.uid, userId: card.userId, design: card.design, blocked: card.blocked });
     setShowModal(true);
   };
 
@@ -62,7 +71,7 @@ export function CardManagement({ cards, users }: CardManagementProps) {
 
   const openNewCardModal = () => {
     setEditingCard(null);
-    setNewCard({ uid: "", userId: "", design: "b", blocked: false });
+    setNewCard({ id: "", uid: "", userId: "", design: "b", blocked: false });
     setShowModal(true);
   };
 

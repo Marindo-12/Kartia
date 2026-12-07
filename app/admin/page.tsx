@@ -6,6 +6,8 @@ import { UserTable } from "@/components/UserTable";
 import { CardManagement } from "@/components/CardManagement";
 import { ProductManagement } from "@/components/ProductManagement";
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminPage() {
   const session = await auth();
 
