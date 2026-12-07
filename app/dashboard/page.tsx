@@ -60,6 +60,11 @@ export default async function DashboardPage() {
           <p className="text-zinc-500 dark:text-zinc-400">
             Your points balance, merit score, and transaction history
           </p>
+          {(["STUDENT", "COMPANY", "ADMIN"].includes(user.role)) && (
+            <a href="/events" className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+              {user.role === "STUDENT" ? "Explore challenges" : "Manage company events"}
+            </a>
+          )}
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
