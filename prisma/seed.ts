@@ -441,15 +441,20 @@ async function main() {
   console.log("Created job offer");
 
   // Create Season
+  const seedNow = new Date();
+  const academicStartYear = seedNow.getMonth() >= 8 ? seedNow.getFullYear() : seedNow.getFullYear() - 1;
+  const academicStart = new Date(academicStartYear, 8, 1);
+  const academicEnd = new Date(academicStartYear + 1, 7, 31, 23, 59, 59, 999);
+  const academicName = `Academic Year ${academicStartYear}-${String(academicStartYear + 1).slice(-2)}`;
   const season = await prisma.season.upsert({
     where: { id: "season-2024-2025" },
-    update: {},
+    update: { name: academicName, startDate: academicStart, endDate: academicEnd, isActive: true },
     create: {
       id: "season-2024-2025",
-      name: "Academic Year 2024-2025",
+      name: academicName,
       description: "Main academic season with missions and rewards",
-      startDate: new Date("2024-09-01"),
-      endDate: new Date("2025-06-30"),
+      startDate: academicStart,
+      endDate: academicEnd,
       rewards: { milestones: { 1000: { badge: "bronze" }, 5000: { badge: "silver" }, 10000: { badge: "gold" } } },
       isActive: true,
     },
@@ -459,7 +464,7 @@ async function main() {
   // Create Missions
   const dailyAttendance = await prisma.mission.upsert({
     where: { id: "mission-daily-attendance" },
-    update: {},
+    update: { title: "Perfect Week", description: "Attend class on five different days this week", requirements: { type: "ATTENDANCE", count: 5, period: "WEEK", status: "PRESENT" }, isActive: true },
     create: {
       id: "mission-daily-attendance",
       seasonId: season.id,
@@ -475,14 +480,14 @@ async function main() {
 
   const monthlyStreak = await prisma.mission.upsert({
     where: { id: "mission-monthly-streak" },
-    update: {},
+    update: { title: "Monthly Champion", description: "Attend on 20 school days this month", requirements: { type: "ATTENDANCE", count: 20, period: "MONTH", status: "PRESENT" }, isActive: true },
     create: {
       id: "mission-monthly-streak",
       seasonId: season.id,
       title: "Monthly Champion",
-      description: "Maintain attendance streak for 30 days",
+      description: "Attend on 20 school days this month",
       type: "SEASONAL",
-      requirements: { type: "STREAK", count: 30, period: "MONTH" },
+      requirements: { type: "ATTENDANCE", count: 20, period: "MONTH", status: "PRESENT" },
       rewardPoints: 500,
       rewardMerit: 200,
       isActive: true,

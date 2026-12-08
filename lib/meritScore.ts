@@ -36,30 +36,38 @@ export async function calculatePointsBalance(userId: string): Promise<number> {
  * Only specific transaction sources contribute to merit
  */
 export async function calculateMeritScore(userId: string): Promise<number> {
-  const transactions = await prisma.transaction.findMany({
-    where: {
-      userId,
-      isContested: false,
-      source: {
-        in: [
-          "PRESENCE",
-          "PUNCTUALITY",
-          "ACADEMIC_RESULT",
-          "SCHOOL_ACTIVITY",
-          "CERTIFICATE",
-          "COMPANY_CHALLENGE",
-          "POSITIVE_BEHAVIOR",
-          "SERIES_BONUS",
-        ],
+  const [transactions, claimedMissions] = await Promise.all([
+    prisma.transaction.findMany({
+      where: {
+        userId,
+        isContested: false,
+        source: {
+          in: [
+            "PRESENCE",
+            "PUNCTUALITY",
+            "ACADEMIC_RESULT",
+            "SCHOOL_ACTIVITY",
+            "CERTIFICATE",
+            "COMPANY_CHALLENGE",
+            "POSITIVE_BEHAVIOR",
+            "SERIES_BONUS",
+          ],
+        },
       },
-    },
-    select: { amount: true },
-  });
+      select: { amount: true },
+    }),
+    prisma.userMission.findMany({
+      where: { userId, claimed: true },
+      include: { mission: { select: { rewardMerit: true } } },
+    }),
+  ]);
 
   // Merit score only accumulates positive amounts from merit-earning sources
-  return transactions
+  const earnedMerit = transactions
     .filter((tx) => tx.amount > 0)
     .reduce((sum, tx) => sum + tx.amount, 0);
+  const missionMerit = claimedMissions.reduce((sum, row) => sum + Math.max(0, row.mission.rewardMerit), 0);
+  return earnedMerit + missionMerit;
 }
 
 /**

@@ -385,6 +385,11 @@ export async function processSchoolActivity(params: {
 }): Promise<{
   transactions: Array<{ id: string; amount: number; source: TransactionSource }>;
 }> {
+  const transactionSource: TransactionSource = params.eventType === "POSITIVE_BEHAVIOR"
+    ? "POSITIVE_BEHAVIOR"
+    : params.eventType === "SERIES_BONUS"
+      ? "SERIES_BONUS"
+      : "SCHOOL_ACTIVITY";
   const rules = await findMatchingRules(params.eventType, {
     teacherId: params.validatorId,
   });
@@ -405,7 +410,7 @@ export async function processSchoolActivity(params: {
         amount: rule.points,
         type: params.eventType,
         note: `Auto: ${rule.name} - ${params.title}`,
-        source: params.eventType as TransactionSource,
+        source: transactionSource,
         validatorId: params.validatorId,
         validationMethod: "AUTO_SCAN",
         ruleId: rule.id,
