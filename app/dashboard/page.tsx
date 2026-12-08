@@ -65,6 +65,11 @@ export default async function DashboardPage() {
               {user.role === "STUDENT" ? "Explore challenges" : "Manage company events"}
             </a>
           )}
+          {user.role === "PARENT" && (
+            <a href="/parent" className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+              Manage child controls
+            </a>
+          )}
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
