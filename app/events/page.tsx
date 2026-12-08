@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { EventsClient } from "./EventsClient";
+import { isEventAudienceEligible } from "@/lib/eventAudience";
 
 export default async function EventsPage() {
   const session = await auth();
@@ -34,9 +35,7 @@ export default async function EventsPage() {
     }),
   ]);
   const eligibleEvents = actor.role !== "STUDENT" ? events : events.filter((event) =>
-    event.targetAudience === "ALL" || !event.targetAudience ||
-    (event.targetAudience === "UNIVERSITY" && student?.schoolLevel === "UNIVERSITY") ||
-    (event.targetAudience === "HIGH_SCHOOL" && ["HIGH", "MIDDLE"].includes(student?.schoolLevel ?? ""))
+    isEventAudienceEligible(event.targetAudience, student?.schoolLevel ?? null)
   );
 
   return <EventsClient initialEvents={eligibleEvents} companies={companies} role={actor.role ?? "STUDENT"} />;

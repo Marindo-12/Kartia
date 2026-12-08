@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isEventAudienceEligible } from "@/lib/eventAudience";
 import { NextResponse } from "next/server";
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -15,8 +16,11 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
       if (!event || event.status !== "PUBLISHED" || event.endDate < new Date()) throw new Error("Event is not accepting registrations");
       const student = await tx.user.findUnique({ where: { id: actor.id }, select: { schoolLevel: true } });
       if (!student) throw new Error("Student account not found");
-      if (event.targetAudience === "UNIVERSITY" && student.schoolLevel !== "UNIVERSITY") throw new Error("This event is limited to university students");
-      if (event.targetAudience === "HIGH_SCHOOL" && !["HIGH", "MIDDLE"].includes(student.schoolLevel ?? "")) throw new Error("This event is limited to middle and high school students");
+      if (!isEventAudienceEligible(event.targetAudience, student.schoolLevel)) {
+        if (event.targetAudience === "UNIVERSITY") throw new Error("This event is limited to university students");
+        if (event.targetAudience === "HIGH_SCHOOL") throw new Error("This event is limited to middle and high school students");
+        throw new Error("This event is not available for your school level");
+      }
       const existing = await tx.eventParticipation.findUnique({ where: { eventId_userId: { eventId: id, userId: actor.id } } });
       if (existing) return existing;
       const count = await tx.eventParticipation.count({ where: { eventId: id } });

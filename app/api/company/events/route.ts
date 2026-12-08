@@ -1,6 +1,8 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@prisma/client";
 import { validatePrizePool } from "@/lib/companyPrizePool";
+import { getStudentEventAudienceTargets } from "@/lib/eventAudience";
 import { NextResponse } from "next/server";
 
 const eventTypes = ["HACKATHON", "CHALLENGE", "QUIZ", "PROJECT_CONTEST", "WORKSHOP"];
@@ -10,18 +12,25 @@ export async function GET() {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const actor = session.user as { id: string; role?: string };
+  if (!["STUDENT", "COMPANY", "ADMIN"].includes(actor.role ?? "")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   try {
-    const where = actor.role === "ADMIN"
-      ? {}
-      : actor.role === "COMPANY"
-        ? { company: { createdById: actor.id } }
-        : {
-          OR: [
+    let where: Prisma.CompanyEventWhereInput;
+    if (actor.role === "ADMIN") where = {};
+    else if (actor.role === "COMPANY") where = { company: { createdById: actor.id } };
+    else {
+      const student = await prisma.user.findUnique({ where: { id: actor.id }, select: { schoolLevel: true } });
+      if (!student) return NextResponse.json({ error: "Student account not found" }, { status: 404 });
+      where = {
+        AND: [
+          { OR: [
             { status: "PUBLISHED", endDate: { gte: new Date() } },
             { status: "CANCELLED", participations: { some: { userId: actor.id } } },
-          ],
-        };
+          ] },
+          { OR: getStudentEventAudienceTargets(student.schoolLevel).map((targetAudience) => ({ targetAudience })) },
+        ],
+      };
+    }
     const events = await prisma.companyEvent.findMany({
       where,
       include: {
