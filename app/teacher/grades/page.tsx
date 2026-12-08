@@ -71,6 +71,12 @@ export default function TeacherGradesPage() {
         throw new Error(data.error || "Failed to submit grade");
       }
 
+      if (data.duplicate) {
+        setMessage({ type: "error", text: "A grade has already been rewarded for this student and course. Contact an administrator if it needs correction." });
+        setGrade("");
+        return;
+      }
+
       const student = students.find((s) => s.id === selectedStudentId);
       const totalPoints = data.transactions?.reduce((sum: number, t: { amount: number }) => sum + t.amount, 0) || 0;
 

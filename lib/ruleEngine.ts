@@ -179,6 +179,26 @@ async function createRuleTransaction(
   });
 }
 
+async function createAcademicRuleTransaction(
+  rule: { id: string; points: number; hierarchy: RuleHierarchy; teacherId?: string | null },
+  data: Prisma.TransactionUncheckedCreateInput,
+  gradeEntryKey: string,
+) {
+  return runSerializable(async (tx) => {
+    const existing = await tx.transaction.findFirst({
+      where: { userId: data.userId as string, source: "ACADEMIC_RESULT", note: { startsWith: `[grade:${gradeEntryKey}]` } },
+      select: { id: true },
+    });
+    if (existing) return { status: "duplicate" as const };
+    if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId &&
+        !(await reserveRuleBudget(tx, rule.id, rule.teacherId, rule.points))) {
+      return { status: "capped" as const };
+    }
+    const transaction = await tx.transaction.create({ data });
+    return { status: "created" as const, transaction };
+  });
+}
+
 async function runSerializable<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -263,6 +283,7 @@ export async function processAcademicResult(params: {
   metadata?: Record<string, unknown>;
 }): Promise<{
   transactions: Array<{ id: string; amount: number; source: TransactionSource }>;
+  duplicate?: boolean;
 }> {
   let eventType: RuleEventType;
   if (params.grade === params.maxGrade) {
@@ -285,12 +306,13 @@ export async function processAcademicResult(params: {
 
   for (const rule of rules) {
     if (!checkRuleConditions(rule, { grade: params.grade, ...params.metadata })) continue;
-    const tx = await createRuleTransaction(rule, {
+    const gradeEntryKey = `${params.userId}:${params.courseId}`;
+    const result = await createAcademicRuleTransaction(rule, {
         userId: params.userId,
         amount: rule.points,
         type: eventType,
-        note: `Auto: ${rule.name} - ${params.courseName} (${params.grade}/${params.maxGrade})`,
-        source: eventType as TransactionSource,
+        note: `[grade:${gradeEntryKey}] Auto: ${rule.name} - ${params.courseName} (${params.grade}/${params.maxGrade})`,
+        source: "ACADEMIC_RESULT",
         validatorId: params.teacherId,
         validationMethod: "AUTO_SCAN",
         ruleId: rule.id,
@@ -302,13 +324,14 @@ export async function processAcademicResult(params: {
           maxGrade: params.maxGrade,
           ruleName: rule.name,
         },
-    });
-    if (!tx) continue;
+    }, gradeEntryKey);
+    if (result.status === "duplicate") return { transactions: [], duplicate: true };
+    if (result.status === "capped") continue;
 
     transactions.push({
-      id: tx.id,
-      amount: tx.amount,
-      source: tx.source,
+      id: result.transaction.id,
+      amount: result.transaction.amount,
+      source: result.transaction.source,
     });
 
     break; // Only most specific rule
