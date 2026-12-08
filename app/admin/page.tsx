@@ -40,6 +40,9 @@ export default async function AdminPage() {
             <a href="/admin/disputes" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
               Disputes
             </a>
+            <a href="/access" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+              Access Control
+            </a>
             <a href="/dashboard" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
               Student View
             </a>
