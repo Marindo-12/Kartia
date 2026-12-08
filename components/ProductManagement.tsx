@@ -17,6 +17,27 @@ export function ProductManagement({ products, users }: ProductManagementProps) {
     stock: 0,
     sellerId: "",
   });
+  const [moderatingId, setModeratingId] = useState<string | null>(null);
+
+  const moderateListing = async (product: any, status: "APPROVED" | "REJECTED") => {
+    const rejectionReason = status === "REJECTED" ? window.prompt("Why is this listing being rejected?")?.trim() : undefined;
+    if (status === "REJECTED" && !rejectionReason) return;
+    setModeratingId(product.id);
+    try {
+      const res = await fetch(`/api/admin/products/${product.id}/moderate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, rejectionReason }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to moderate listing");
+      window.location.reload();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Error moderating listing");
+    } finally {
+      setModeratingId(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -86,6 +107,7 @@ export function ProductManagement({ products, users }: ProductManagementProps) {
               <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Price</th>
               <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Stock</th>
               <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Seller</th>
+              <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Moderation</th>
               <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Actions</th>
             </tr>
           </thead>
@@ -97,7 +119,15 @@ export function ProductManagement({ products, users }: ProductManagementProps) {
                 <td className="px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">{product.stock}</td>
                 <td className="px-4 py-3 text-sm text-zinc-600 dark:text-zinc-400">{product.seller?.name || "—"}</td>
                 <td className="px-4 py-3 text-sm">
+                  <span className={`rounded-full px-2 py-1 text-xs ${product.moderationStatus === "APPROVED" ? "bg-green-100 text-green-700" : product.moderationStatus === "REJECTED" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>{product.moderationStatus}</span>
+                  {product.rejectionReason && <p className="mt-1 max-w-48 text-xs text-zinc-500">{product.rejectionReason}</p>}
+                </td>
+                <td className="px-4 py-3 text-sm">
                   <div className="flex items-center gap-2">
+                    {product.isStudentListing && product.moderationStatus === "PENDING" && <>
+                      <button disabled={moderatingId === product.id} onClick={() => moderateListing(product, "APPROVED")} className="rounded bg-green-100 px-2 py-1 text-xs text-green-700 hover:bg-green-200 disabled:opacity-50">Approve</button>
+                      <button disabled={moderatingId === product.id} onClick={() => moderateListing(product, "REJECTED")} className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-800 hover:bg-amber-200 disabled:opacity-50">Reject</button>
+                    </>}
                     <button
                       onClick={() => handleEdit(product)}
                       className="px-2 py-1 text-xs bg-blue-100 text-blue-700 hover:bg-blue-200 rounded"

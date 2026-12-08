@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 
 const categories = ["BOOKS", "CREATIONS", "SERVICES", "TICKETS", "OTHER"];
 
-export default function StoreSellClient() {
+type Listing = { id: string; name: string; category: string | null; price: number; stock: number; moderationStatus: string; rejectionReason: string | null; createdAt: Date };
+
+export default function StoreSellClient({ listings }: { listings: Listing[] }) {
   const router = useRouter();
   const [images, setImages] = useState<string[]>([]);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -46,6 +48,7 @@ export default function StoreSellClient() {
       setMessage({ type: "success", text: "Listing created! It will be visible after moderation." });
       setFormData({ name: "", description: "", price: "", stock: "1", category: "OTHER" });
       setImages([]);
+      router.refresh();
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Error" });
     } finally {
@@ -212,6 +215,10 @@ export default function StoreSellClient() {
             </button>
           </form>
         </div>
+        <section className="mt-8 rounded-xl border border-zinc-200 bg-white p-6 dark:border-zinc-700 dark:bg-zinc-800">
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">My listings</h2>
+          {listings.length === 0 ? <p className="mt-3 text-sm text-zinc-500">Your submitted listings will appear here.</p> : <ul className="mt-4 divide-y divide-zinc-200 dark:divide-zinc-700">{listings.map((listing) => <li key={listing.id} className="flex flex-wrap items-start justify-between gap-3 py-4"><div><h3 className="font-medium text-zinc-900 dark:text-white">{listing.name}</h3><p className="mt-1 text-sm text-zinc-500">{listing.category || "Other"} · {listing.price} pts · {listing.stock} in stock</p>{listing.rejectionReason && <p className="mt-2 text-sm text-red-700 dark:text-red-300">Review feedback: {listing.rejectionReason}</p>}</div><span className={`rounded-full px-3 py-1 text-xs font-semibold ${listing.moderationStatus === "APPROVED" ? "bg-green-100 text-green-700" : listing.moderationStatus === "REJECTED" ? "bg-red-100 text-red-700" : "bg-amber-100 text-amber-800"}`}>{listing.moderationStatus}</span></li>)}</ul>}
+        </section>
       </main>
     </div>
   );
