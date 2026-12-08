@@ -1,12 +1,23 @@
-import { PrismaClient, TransactionSource, ValidationMethod } from "@prisma/client";
+import { Prisma, PrismaClient, TransactionSource, ValidationMethod } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import bcrypt from "bcryptjs";
 import pg from "pg";
 
-const connectionString = "postgresql://kartia:kartia@localhost:5433/kartia";
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) {
+  throw new Error("DATABASE_URL is required to seed the database");
+}
 const pool = new pg.Pool({ connectionString });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
+
+async function ensureSeedTransaction(data: Prisma.TransactionUncheckedCreateInput) {
+  const existing = await prisma.transaction.findFirst({
+    where: { userId: data.userId, amount: data.amount, type: data.type, note: data.note ?? null, source: data.source },
+    select: { id: true },
+  });
+  if (!existing) await prisma.transaction.create({ data });
+}
 
 async function main() {
   console.log("Seeding database...");
@@ -294,12 +305,11 @@ async function main() {
     { userId: student1.id, amount: 50, type: "SCHOOL_ACTIVITY", note: "Science project completed", source: TransactionSource.SCHOOL_ACTIVITY, validatorId: teacher.id, validationMethod: ValidationMethod.TEACHER_MANUAL },
     { userId: student1.id, amount: -5, type: "VENDOR_PAYMENT", note: "Bus ticket", source: TransactionSource.VENDOR_PAYMENT },
     { userId: student1.id, amount: -3, type: "VENDOR_PAYMENT", note: "Chocolate bar", source: TransactionSource.VENDOR_PAYMENT },
-    { userId: student1.id, amount: 10, type: "PRESENCE", note: "Daily presence", source: TransactionSource.PRESENCE, validatorId: teacher.id, validationMethod: ValidationMethod.TEACHER_MANUAL },
     { userId: student1.id, amount: -2, type: "STORE_PURCHASE", note: "Notebook", source: TransactionSource.STORE_PURCHASE },
   ];
 
   for (const tx of transactions) {
-    await prisma.transaction.create({ data: tx });
+    await ensureSeedTransaction(tx);
   }
   console.log("Created transactions for Alice");
 
@@ -312,50 +322,43 @@ async function main() {
   ];
 
   for (const tx of bobTransactions) {
-    await prisma.transaction.create({ data: tx });
+    await ensureSeedTransaction(tx);
   }
   console.log("Created transactions for Bob");
 
   // Create sample products
-  const product1 = await prisma.product.create({
-    data: {
+  const product1 = await prisma.product.findFirst({ where: { sellerId: teacher.id, name: "School Notebook" } }) ?? await prisma.product.create({ data: {
       name: "School Notebook",
       description: "A5 lined notebook, 100 pages",
       price: 15,
       stock: 50,
       sellerId: teacher.id,
       category: "BOOKS",
-    },
-  });
+    } });
   console.log("Created product:", product1.name);
 
-  const product2 = await prisma.product.create({
-    data: {
+  const product2 = await prisma.product.findFirst({ where: { sellerId: teacher.id, name: "Pen Set" } }) ?? await prisma.product.create({ data: {
       name: "Pen Set",
       description: "Pack of 5 blue pens",
       price: 8,
       stock: 30,
       sellerId: teacher.id,
       category: "BOOKS",
-    },
-  });
+    } });
   console.log("Created product:", product2.name);
 
-  const product3 = await prisma.product.create({
-    data: {
+  const product3 = await prisma.product.findFirst({ where: { sellerId: teacher.id, name: "Water Bottle" } }) ?? await prisma.product.create({ data: {
       name: "Water Bottle",
       description: "500ml stainless steel bottle",
       price: 25,
       stock: 20,
       sellerId: teacher.id,
       category: "OTHER",
-    },
-  });
+    } });
   console.log("Created product:", product3.name);
 
   // Create sample certificates
-  await prisma.certificate.create({
-    data: {
+  if (!(await prisma.certificate.findFirst({ where: { userId: student1.id, title: "Mathematics Excellence Award" }, select: { id: true } }))) await prisma.certificate.create({ data: {
       userId: student1.id,
       title: "Mathematics Excellence Award",
       fileUrl: "/certificates/math-excellence.pdf",
@@ -364,12 +367,10 @@ async function main() {
       issuedBy: "teacher",
       issuerId: teacher.id,
       digitalSig: "sig_math_001",
-    },
-  });
+    } });
   console.log("Created certificate for Alice");
 
-  await prisma.certificate.create({
-    data: {
+  if (!(await prisma.certificate.findFirst({ where: { userId: student2.id, title: "English Speaking Champion" }, select: { id: true } }))) await prisma.certificate.create({ data: {
       userId: student2.id,
       title: "English Speaking Champion",
       fileUrl: "/certificates/english-champion.pdf",
@@ -378,8 +379,7 @@ async function main() {
       issuedBy: "teacher",
       issuerId: teacher.id,
       digitalSig: "sig_eng_001",
-    },
-  });
+    } });
   console.log("Created certificate for Bob");
 
   // Create Company
