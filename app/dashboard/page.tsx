@@ -80,6 +80,11 @@ export default async function DashboardPage() {
               Leaderboard
             </a>
           )}
+          {user.role === "STUDENT" && (
+            <a href="/missions" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
+              Missions
+            </a>
+          )}
           {user.role === "COMPANY" && (
             <a href="/company/talent" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
               View opted-in talent
