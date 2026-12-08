@@ -6,6 +6,7 @@ import { BalanceCard } from "@/components/BalanceCard";
 import { SimulateScanButton } from "@/components/SimulateScanButton";
 import { getUserBalance } from "@/lib/meritScore";
 import { CompanyProfileConsent } from "@/components/CompanyProfileConsent";
+import { CardBlockButton } from "@/components/CardBlockButton";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -133,6 +134,7 @@ export default async function DashboardPage() {
                       >
                         {card.blocked ? "Blocked" : "Active"}
                       </span>
+                      {user.role === "STUDENT" && <CardBlockButton cardId={card.id} blocked={card.blocked} />}
                     </li>
                   ))}
                 </ul>

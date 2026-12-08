@@ -29,7 +29,7 @@ export function CardManagement({ cards, users }: CardManagementProps) {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingCard ? { blocked: newCard.blocked, design: newCard.design } : newCard),
+        body: JSON.stringify(editingCard ? { design: newCard.design } : newCard),
       });
       if (!res.ok) throw new Error("Failed to save card");
       window.location.reload();
@@ -57,8 +57,8 @@ export function CardManagement({ cards, users }: CardManagementProps) {
 
   const handleBlock = async (id: string, blocked: boolean) => {
     try {
-      const res = await fetch(`/api/admin/cards/${id}`, {
-        method: "PUT",
+      const res = await fetch(`/api/cards/${id}`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ blocked }),
       });
@@ -191,19 +191,6 @@ export function CardManagement({ cards, users }: CardManagementProps) {
                   <option value="c">Design C</option>
                 </select>
               </div>
-              {editingCard && (
-                <div>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={newCard.blocked}
-                      onChange={(e) => setNewCard({ ...newCard, blocked: e.target.checked })}
-                      className="rounded border-zinc-300"
-                    />
-                    <span className="text-sm text-zinc-700 dark:text-zinc-300">Blocked</span>
-                  </label>
-                </div>
-              )}
               <div className="flex gap-2 justify-end pt-4">
                 <button
                   type="button"
