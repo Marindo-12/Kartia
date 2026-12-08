@@ -82,10 +82,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (coverLetter.length > 3000) return NextResponse.json({ error: "Cover letter must be 3,000 characters or fewer" }, { status: 400 });
 
     const [offer, student] = await Promise.all([
-      prisma.jobOffer.findFirst({ where: { id, isActive: true, company: { isActive: true } }, select: { id: true } }),
+      prisma.jobOffer.findFirst({ where: { id, isActive: true, company: { isActive: true }, OR: [{ applicationDeadline: null }, { applicationDeadline: { gt: new Date() } }] }, select: { id: true } }),
       prisma.user.findUnique({ where: { id: actor.id }, select: { name: true, email: true } }),
     ]);
-    if (!offer) return NextResponse.json({ error: "This job listing is no longer accepting applications" }, { status: 404 });
+    if (!offer) return NextResponse.json({ error: "This job listing is closed or past its application deadline" }, { status: 404 });
     if (!student) return NextResponse.json({ error: "Student account not found" }, { status: 404 });
 
     const application = await prisma.jobApplication.create({

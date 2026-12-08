@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { parseApplicationDeadline } from "@/lib/jobOffers";
 import { NextResponse } from "next/server";
 
 const jobTypes = ["INTERNSHIP", "FULL_TIME", "PART_TIME", "APPRENTICESHIP"];
@@ -9,7 +10,11 @@ export async function GET() {
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const actor = session.user as { id: string; role?: string };
   if (!["STUDENT", "COMPANY", "ADMIN"].includes(actor.role ?? "")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  const where = actor.role === "ADMIN" ? {} : actor.role === "COMPANY" ? { company: { createdById: actor.id } } : { isActive: true, company: { isActive: true } };
+  const where = actor.role === "ADMIN" ? {} : actor.role === "COMPANY" ? { company: { createdById: actor.id } } : {
+    isActive: true,
+    company: { isActive: true },
+    OR: [{ applicationDeadline: null }, { applicationDeadline: { gt: new Date() } }],
+  };
   try {
     const offers = await prisma.jobOffer.findMany({
       where,
@@ -35,6 +40,7 @@ export async function POST(request: Request) {
     const offerType = body.type;
     const location = typeof body.location === "string" ? body.location.trim() : "";
     const requirements = typeof body.requirements === "string" ? body.requirements.trim() : "";
+    const applicationDeadline = parseApplicationDeadline(body.applicationDeadline);
     const salaryMin = body.salaryMin === null || body.salaryMin === "" || body.salaryMin === undefined ? null : body.salaryMin;
     const salaryMax = body.salaryMax === null || body.salaryMax === "" || body.salaryMax === undefined ? null : body.salaryMax;
     if (!title || title.length > 140 || !description || description.length > 5000 || !jobTypes.includes(offerType)) {
@@ -46,6 +52,7 @@ export async function POST(request: Request) {
     if (typeof body.remote !== "boolean" || typeof body.companyId !== "string" || !body.companyId || location.length > 200 || requirements.length > 4000) {
       return NextResponse.json({ error: "Company, work mode, or job details are invalid" }, { status: 400 });
     }
+    if (applicationDeadline === undefined) return NextResponse.json({ error: "Application deadline is invalid" }, { status: 400 });
     const company = await prisma.company.findFirst({
       where: { id: body.companyId, isActive: true, ...(actor.role === "ADMIN" ? {} : { createdById: actor.id }) },
       select: { id: true },
@@ -56,6 +63,7 @@ export async function POST(request: Request) {
         companyId: company.id, title, description, type: offerType,
         location: location || null, remote: body.remote,
         salaryMin, salaryMax, requirements: requirements || null,
+        applicationDeadline,
         isActive: true,
       },
     });

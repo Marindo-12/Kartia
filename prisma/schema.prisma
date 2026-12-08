@@ -365,6 +365,7 @@ model JobOffer {
   salaryMin   Int?
   salaryMax   Int?
   requirements String?
+  applicationDeadline DateTime?
   isActive    Boolean  @default(true)
   applications JobApplication[] @relation("JobOfferApplications")
   createdAt   DateTime @default(now())

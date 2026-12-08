@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { parseApplicationDeadline } from "@/lib/jobOffers";
 import { NextResponse } from "next/server";
 
 const jobTypes = ["INTERNSHIP", "FULL_TIME", "PART_TIME", "APPRENTICESHIP"];
@@ -20,7 +21,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     const existing = await prisma.jobOffer.findFirst({ where });
     if (!existing) return NextResponse.json({ error: "Job offer not found" }, { status: 404 });
 
-    let data: { isActive?: boolean; title?: string; description?: string; type?: string; location?: string | null; remote?: boolean; salaryMin?: number | null; salaryMax?: number | null; requirements?: string | null };
+    let data: { isActive?: boolean; title?: string; description?: string; type?: string; location?: string | null; remote?: boolean; salaryMin?: number | null; salaryMax?: number | null; requirements?: string | null; applicationDeadline?: Date | null };
     let reason: string;
     if (Object.keys(body).length === 1 && typeof body.isActive === "boolean") {
       data = { isActive: body.isActive };
@@ -31,6 +32,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const type = body.type;
       const location = typeof body.location === "string" ? body.location.trim() : "";
       const requirements = typeof body.requirements === "string" ? body.requirements.trim() : "";
+      const applicationDeadline = parseApplicationDeadline(body.applicationDeadline);
       const salaryMin = body.salaryMin === null || body.salaryMin === "" ? null : body.salaryMin;
       const salaryMax = body.salaryMax === null || body.salaryMax === "" ? null : body.salaryMax;
 
@@ -40,10 +42,11 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       if (typeof body.remote !== "boolean" || location.length > 200 || requirements.length > 4000) {
         return NextResponse.json({ error: "Work mode or job details are invalid" }, { status: 400 });
       }
+      if (applicationDeadline === undefined) return NextResponse.json({ error: "Application deadline is invalid" }, { status: 400 });
       if ((salaryMin !== null && (!Number.isSafeInteger(salaryMin) || salaryMin < 0)) || (salaryMax !== null && (!Number.isSafeInteger(salaryMax) || salaryMax < 0)) || (salaryMin !== null && salaryMax !== null && salaryMin > salaryMax)) {
         return NextResponse.json({ error: "Salary range is invalid" }, { status: 400 });
       }
-      data = { title, description, type, location: location || null, remote: body.remote, salaryMin, salaryMax, requirements: requirements || null };
+      data = { title, description, type, location: location || null, remote: body.remote, salaryMin, salaryMax, requirements: requirements || null, applicationDeadline };
       reason = "Company edited job offer details";
     }
 
@@ -51,7 +54,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       const offer = await tx.jobOffer.update({ where: { id }, data });
       await tx.auditLog.create({ data: {
         actorId: actor.id, action: "UPDATE", entityType: "JobOffer", entityId: id,
-        oldValues: { title: existing.title, description: existing.description, type: existing.type, location: existing.location, remote: existing.remote, salaryMin: existing.salaryMin, salaryMax: existing.salaryMax, requirements: existing.requirements, isActive: existing.isActive },
+        oldValues: { title: existing.title, description: existing.description, type: existing.type, location: existing.location, remote: existing.remote, salaryMin: existing.salaryMin, salaryMax: existing.salaryMax, requirements: existing.requirements, applicationDeadline: existing.applicationDeadline, isActive: existing.isActive },
         newValues: data,
         reason,
       } });

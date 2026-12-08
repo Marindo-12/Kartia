@@ -15,7 +15,11 @@ export default async function JobsPage() {
       select: { id: true, name: true }, orderBy: { name: "asc" },
     }) : Promise.resolve([]),
     prisma.jobOffer.findMany({
-      where: actor.role === "ADMIN" ? {} : actor.role === "COMPANY" ? { company: { createdById: actor.id } } : { isActive: true, company: { isActive: true } },
+      where: actor.role === "ADMIN" ? {} : actor.role === "COMPANY" ? { company: { createdById: actor.id } } : {
+        isActive: true,
+        company: { isActive: true },
+        OR: [{ applicationDeadline: null }, { applicationDeadline: { gt: new Date() } }],
+      },
       include: { company: { select: { id: true, name: true, website: true, contactEmail: true, logoUrl: true } } },
       orderBy: { createdAt: "desc" },
     }),

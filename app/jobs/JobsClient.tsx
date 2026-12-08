@@ -5,13 +5,15 @@ import { FormEvent, useState } from "react";
 type JobOffer = {
   id: string; companyId: string; title: string; description: string; type: string;
   location: string | null; remote: boolean; salaryMin: number | null; salaryMax: number | null;
-  requirements: string | null; isActive: boolean;
+  requirements: string | null; applicationDeadline: Date | string | null; isActive: boolean;
   company: { id: string; name: string; website: string | null; contactEmail: string | null; logoUrl: string | null };
 };
 type Company = { id: string; name: string };
 type JobApplication = { id: string; applicantName: string; applicantEmail: string; coverLetter: string | null; status: string; createdAt: string };
 const types = ["INTERNSHIP", "FULL_TIME", "PART_TIME", "APPRENTICESHIP"];
 const labels: Record<string, string> = { INTERNSHIP: "Internship", FULL_TIME: "Full time", PART_TIME: "Part time", APPRENTICESHIP: "Apprenticeship" };
+const deadlineInputValue = (value: Date | string | null) => value ? new Date(value).toISOString().slice(0, 10) : "";
+const deadlineHasPassed = (value: Date | string | null) => Boolean(value && new Date(value).getTime() < Date.now());
 
 export function JobsClient({ initialOffers, companies, role }: { initialOffers: JobOffer[]; companies: Company[]; role: string }) {
   const [offers, setOffers] = useState(initialOffers);
@@ -41,7 +43,7 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
       const data = await request("/api/company/jobs", "POST", {
         companyId: form.get("companyId"), title: form.get("title"), description: form.get("description"),
         type: form.get("type"), location: form.get("location"), remote: form.get("remote") === "on",
-        salaryMin: optionalSalary("salaryMin"), salaryMax: optionalSalary("salaryMax"), requirements: form.get("requirements"),
+        salaryMin: optionalSalary("salaryMin"), salaryMax: optionalSalary("salaryMax"), requirements: form.get("requirements"), applicationDeadline: form.get("applicationDeadline"),
       });
       const company = companies.find((item) => item.id === data.offer.companyId);
       if (company) setOffers((current) => [{ ...data.offer, company: { ...company, website: null, contactEmail: null, logoUrl: null } }, ...current]);
@@ -69,7 +71,7 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
       const data = await request(`/api/company/jobs/${offer.id}`, "PATCH", {
         title: form.get("title"), description: form.get("description"), type: form.get("type"),
         location: form.get("location"), remote: form.get("remote") === "on",
-        salaryMin: optionalSalary("salaryMin"), salaryMax: optionalSalary("salaryMax"), requirements: form.get("requirements"),
+        salaryMin: optionalSalary("salaryMin"), salaryMax: optionalSalary("salaryMax"), requirements: form.get("requirements"), applicationDeadline: form.get("applicationDeadline"),
       });
       setOffers((current) => current.map((item) => item.id === offer.id ? { ...item, ...data.offer } : item));
       setEditingOfferId(null);
@@ -142,6 +144,7 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
           <label className="text-sm">Title<input name="title" required maxLength={140} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
           <label className="text-sm">Type<select name="type" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900">{types.map((type) => <option key={type} value={type}>{labels[type]}</option>)}</select></label>
           <label className="text-sm">Location<input name="location" maxLength={200} placeholder="Casablanca or remote" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
+          <label className="text-sm">Application deadline (optional)<input name="applicationDeadline" type="date" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
           <label className="flex items-center gap-2 text-sm"><input name="remote" type="checkbox" /> Remote eligible</label>
           <div className="grid grid-cols-2 gap-3"><label className="text-sm">Minimum salary (MAD)<input name="salaryMin" type="number" min="0" step="1" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label><label className="text-sm">Maximum salary (MAD)<input name="salaryMax" type="number" min="0" step="1" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label></div>
           <label className="text-sm md:col-span-2">Description<textarea name="description" required maxLength={5000} rows={3} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
@@ -151,7 +154,7 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
       </section>}
 
       <section className="space-y-4">{offers.length === 0 ? <div className="rounded-2xl border border-dashed border-zinc-300 py-16 text-center text-zinc-500 dark:border-zinc-700">No active job listings right now.</div> : offers.map((offer) => <article key={offer.id} className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">
-        <div className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-3xl"><div className="flex flex-wrap gap-2"><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200">{labels[offer.type] ?? offer.type}</span>{!offer.isActive && <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-600 dark:bg-zinc-700">Closed</span>}</div><h2 className="mt-2 text-xl font-bold">{offer.title}</h2><p className="mt-1 text-sm text-zinc-500">{offer.company.name} · {offer.remote ? "Remote eligible" : offer.location || "Location not specified"}</p><p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{offer.description}</p>{offer.requirements && <p className="mt-3 text-sm"><span className="font-semibold">Requirements: </span>{offer.requirements}</p>}<p className="mt-3 text-sm text-zinc-500">{offer.salaryMin !== null || offer.salaryMax !== null ? `${offer.salaryMin?.toLocaleString() ?? "—"} – ${offer.salaryMax?.toLocaleString() ?? "—"} MAD` : "Salary not listed"}</p></div>
+        <div className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-3xl"><div className="flex flex-wrap gap-2"><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200">{labels[offer.type] ?? offer.type}</span>{!offer.isActive && <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-600 dark:bg-zinc-700">Closed</span>}</div><h2 className="mt-2 text-xl font-bold">{offer.title}</h2><p className="mt-1 text-sm text-zinc-500">{offer.company.name} · {offer.remote ? "Remote eligible" : offer.location || "Location not specified"}</p><p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{offer.description}</p>{offer.requirements && <p className="mt-3 text-sm"><span className="font-semibold">Requirements: </span>{offer.requirements}</p>}<p className="mt-3 text-sm text-zinc-500">{offer.salaryMin !== null || offer.salaryMax !== null ? `${offer.salaryMin?.toLocaleString() ?? "—"} – ${offer.salaryMax?.toLocaleString() ?? "—"} MAD` : "Salary not listed"}</p>{offer.applicationDeadline && <p className={`mt-2 text-sm ${deadlineHasPassed(offer.applicationDeadline) ? "text-rose-700 dark:text-rose-300" : "text-zinc-500"}`}>Application deadline: {new Date(offer.applicationDeadline).toLocaleDateString()}{deadlineHasPassed(offer.applicationDeadline) ? " · Deadline passed" : ""}</p>}</div>
         </div>
         {canManage && <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-700">
           <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setEditingOfferId(editingOfferId === offer.id ? null : offer.id)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">{editingOfferId === offer.id ? "Cancel edit" : "Edit listing"}</button><button type="button" disabled={busy} onClick={() => setActive(offer, !offer.isActive)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-600">{offer.isActive ? "Close listing" : "Reopen listing"}</button><button type="button" disabled={applicationBusy === offer.id} onClick={() => toggleApplications(offer)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-zinc-600">{applicationBusy === offer.id ? "Loading…" : applicationsOfferId === offer.id ? "Hide applicants" : "View applicants"}</button></div>
@@ -159,6 +162,7 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
             <label className="text-sm">Title<input name="title" required maxLength={140} defaultValue={offer.title} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-800" /></label>
             <label className="text-sm">Type<select name="type" defaultValue={offer.type} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-800">{types.map((type) => <option key={type} value={type}>{labels[type]}</option>)}</select></label>
             <label className="text-sm">Location<input name="location" maxLength={200} defaultValue={offer.location ?? ""} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-800" /></label>
+            <label className="text-sm">Application deadline<input name="applicationDeadline" type="date" defaultValue={deadlineInputValue(offer.applicationDeadline)} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-800" /></label>
             <label className="flex items-center gap-2 text-sm"><input name="remote" type="checkbox" defaultChecked={offer.remote} /> Remote eligible</label>
             <div className="grid grid-cols-2 gap-3"><label className="text-sm">Minimum salary (MAD)<input name="salaryMin" type="number" min="0" step="1" defaultValue={offer.salaryMin ?? ""} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-800" /></label><label className="text-sm">Maximum salary (MAD)<input name="salaryMax" type="number" min="0" step="1" defaultValue={offer.salaryMax ?? ""} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-800" /></label></div>
             <label className="text-sm md:col-span-2">Description<textarea name="description" required maxLength={5000} rows={3} defaultValue={offer.description} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-800" /></label>
@@ -168,11 +172,13 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
           {applicationsOfferId === offer.id && <div className="mt-4 space-y-3">{(applicationsByOffer[offer.id] ?? []).length === 0 ? <p className="text-sm text-zinc-500">No applications yet.</p> : (applicationsByOffer[offer.id] ?? []).map((application) => <article key={application.id} className="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{application.applicantName}</h3><a className="text-sm text-indigo-700 underline dark:text-indigo-300" href={`mailto:${application.applicantEmail}`}>{application.applicantEmail}</a><p className="mt-1 text-xs text-zinc-500">Applied {new Date(application.createdAt).toLocaleDateString()}</p></div><span className="rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-medium text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">{application.status}</span></div>{application.coverLetter && <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{application.coverLetter}</p>}<div className="mt-3 flex flex-wrap gap-2">{["REVIEWING", "ACCEPTED", "REJECTED"].map((status) => <button key={status} disabled={application.status === status || applicationBusy === application.id} onClick={() => updateApplication(offer, application, status)} className="rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs disabled:opacity-40 dark:border-zinc-600">{status === "REVIEWING" ? "Mark reviewing" : status === "ACCEPTED" ? "Accept" : "Reject"}</button>)}</div></article>)}</div>}
         </div>}
         {role === "STUDENT" && offer.isActive && <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-700">
+          {deadlineHasPassed(offer.applicationDeadline) ? <p className="text-sm text-rose-700 dark:text-rose-300">The application deadline has passed.</p> : <>
           {applicationStatuses[offer.id] ? <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Application submitted · {applicationStatuses[offer.id].toLowerCase()}</p> : applicationOfferId === offer.id ? <form onSubmit={(event) => submitApplication(event, offer)} className="space-y-3">
             <p className="text-xs text-zinc-500">Submitting shares your account name and email with {offer.company.name}.</p>
             <label className="block text-sm">Cover letter (optional)<textarea name="coverLetter" maxLength={3000} rows={4} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
             <div className="flex gap-2"><button disabled={applicationBusy === offer.id} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{applicationBusy === offer.id ? "Submitting…" : "Submit application"}</button><button type="button" onClick={() => setApplicationOfferId(null)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Cancel</button></div>
           </form> : <button disabled={applicationBusy === offer.id} onClick={() => beginApplication(offer)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{applicationBusy === offer.id ? "Checking…" : "Apply"}</button>}
+          </>}
         </div>}
       </article>)}</section>
     </main>
