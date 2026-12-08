@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { validatePrizePool } from "@/lib/companyPrizePool";
 import { NextResponse } from "next/server";
 
 const eventTypes = ["HACKATHON", "CHALLENGE", "QUIZ", "PROJECT_CONTEST", "WORKSHOP"];
@@ -56,9 +57,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Event type, audience, or budget is invalid" }, { status: 400 });
     }
     const maxParticipants = body.maxParticipants ?? null;
-    if (maxParticipants !== null && (!Number.isSafeInteger(maxParticipants) || maxParticipants < 1 || maxParticipants > 10000)) {
-      return NextResponse.json({ error: "Participant limit must be between 1 and 10,000" }, { status: 400 });
+    if (maxParticipants !== null && (!Number.isSafeInteger(maxParticipants) || maxParticipants < 1 || maxParticipants > 500)) {
+      return NextResponse.json({ error: "Participant limit must be between 1 and 500" }, { status: 400 });
     }
+    const parsedPrizePool = body.prizePool === undefined ? undefined : validatePrizePool(body.prizePool);
+    if (body.prizePool !== undefined && !parsedPrizePool) return NextResponse.json({ error: "Prize tiers exceed the allowed point limits or are invalid" }, { status: 400 });
+    const prizePool = parsedPrizePool ?? undefined;
     const company = await prisma.company.findFirst({
       where: { id: body.companyId, isActive: true, ...(actor.role === "ADMIN" ? {} : { createdById: actor.id }) },
       select: { id: true },
@@ -70,7 +74,7 @@ export async function POST(request: Request) {
         companyId: company.id, title, description, eventType, startDate, endDate,
         targetAudience: audience, maxParticipants, budgetMAD,
         status: "DRAFT",
-        prizePool: body.prizePool && typeof body.prizePool === "object" ? body.prizePool : undefined,
+        prizePool,
       },
     });
     return NextResponse.json({ event }, { status: 201 });

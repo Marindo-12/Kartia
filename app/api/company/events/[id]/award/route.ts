@@ -2,6 +2,7 @@ import { auth } from "@/lib/auth";
 import { calculateUserLevel } from "@/lib/meritScore";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { validatePrizePool } from "@/lib/companyPrizePool";
 
 function rankKey(rank: number) {
   if (rank === 1) return "1st";
@@ -25,7 +26,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const seenUsers = new Set<string>();
     const seenRanks = new Set<number>();
     for (const award of body.awards) {
-      if (typeof award.userId !== "string" || !award.userId || (award.rank !== undefined && (!Number.isSafeInteger(award.rank) || award.rank < 1))) {
+      if (typeof award.userId !== "string" || !award.userId || (award.rank !== undefined && (!Number.isSafeInteger(award.rank) || award.rank < 1 || award.rank > 3))) {
         return NextResponse.json({ error: "Award entries need a student and a valid rank" }, { status: 400 });
       }
       if (seenUsers.has(award.userId)) return NextResponse.json({ error: "A student can only appear once" }, { status: 400 });
@@ -42,32 +43,28 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       });
       if (!event) throw new Error("Event not found");
       if (event.status !== "PUBLISHED" || event.endDate > new Date()) throw new Error("Event must be complete before awarding prizes");
-      if (!event.prizePool || typeof event.prizePool !== "object" || Array.isArray(event.prizePool)) throw new Error("Event has no prize pool");
-      const prizePool = event.prizePool as Record<string, unknown>;
+      const prizePool = validatePrizePool(event.prizePool);
+      if (!prizePool) throw new Error("Event has no valid prize pool");
 
       const outcomes = [];
       for (const award of body.awards as Array<{ userId: string; rank?: number }>) {
-        const prizeValue = award.rank === undefined
-          ? prizePool.participants
-          : prizePool[rankKey(award.rank)] ?? prizePool[String(award.rank)];
-        if (!prizeValue || typeof prizeValue !== "object" || Array.isArray(prizeValue)) throw new Error(`Prize tier missing for ${award.rank === undefined ? "participants" : `rank ${award.rank}`}`);
-        const prize = prizeValue as Record<string, unknown>;
-        const points = prize.points ?? 0;
-        if (!Number.isSafeInteger(points) || (points as number) < 0) throw new Error("Prize points are invalid");
-        const prizeName = typeof prize.realPrize === "string" ? prize.realPrize.slice(0, 200) : null;
+        const tier = (award.rank === undefined ? "participants" : rankKey(award.rank)) as keyof typeof prizePool;
+        const prize = prizePool[tier];
+        const points = prize.points;
+        const prizeName = prize.realPrize ?? null;
 
         const participation = await tx.eventParticipation.findUnique({ where: { eventId_userId: { eventId: id, userId: award.userId } } });
         if (!participation || !["REGISTERED", "SUBMITTED", "EVALUATED"].includes(participation.status)) throw new Error("One or more award recipients are not eligible participants");
         const marked = await tx.eventParticipation.updateMany({
           where: { id: participation.id, status: { in: ["REGISTERED", "SUBMITTED", "EVALUATED"] } },
-          data: { rank: award.rank ?? null, awardedPoints: points as number, awardedPrize: prizeName, status: "AWARDED" },
+          data: { rank: award.rank ?? null, awardedPoints: points, awardedPrize: prizeName, status: "AWARDED" },
         });
         if (marked.count !== 1) throw new Error("A participant has already been awarded");
 
-        if ((points as number) > 0) {
+        if (points > 0) {
           await tx.transaction.create({ data: {
             userId: award.userId,
-            amount: points as number,
+            amount: points,
             type: "COMPANY_CHALLENGE",
             source: "COMPANY_CHALLENGE",
             validationMethod: "COMPANY_RANKING",

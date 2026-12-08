@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { validatePrizePool } from "@/lib/companyPrizePool";
 import { NextResponse } from "next/server";
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,10 +26,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     if (body.status !== "PUBLISHED") return NextResponse.json({ error: "Status must be PUBLISHED or CANCELLED" }, { status: 400 });
     if (event.endDate <= new Date()) return NextResponse.json({ error: "Past events cannot be published" }, { status: 400 });
-    const prizePool = event.prizePool;
-    if (!prizePool || typeof prizePool !== "object" || Array.isArray(prizePool)) {
-      return NextResponse.json({ error: "Add a prize pool before publishing" }, { status: 400 });
-    }
+    const prizePool = validatePrizePool(event.prizePool);
+    if (!prizePool) return NextResponse.json({ error: "Add valid prize tiers before publishing" }, { status: 400 });
     const published = await prisma.companyEvent.updateMany({ where: { id, status: "DRAFT", endDate: { gt: new Date() } }, data: { status: "PUBLISHED" } });
     if (!published.count) return NextResponse.json({ error: "Event state changed; reload and try again" }, { status: 409 });
     return NextResponse.json({ event: await prisma.companyEvent.findUniqueOrThrow({ where: { id } }) });
