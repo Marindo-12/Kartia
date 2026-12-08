@@ -16,8 +16,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     try { parsedUrl = new URL(submissionUrl); } catch { return NextResponse.json({ error: "Enter a valid HTTPS submission URL" }, { status: 400 }); }
     if (parsedUrl.protocol !== "https:" || submissionUrl.length > 2048) return NextResponse.json({ error: "Enter a valid HTTPS submission URL" }, { status: 400 });
 
-    const event = await prisma.companyEvent.findUnique({ where: { id }, select: { status: true, endDate: true } });
-    if (!event || event.status !== "PUBLISHED" || event.endDate < new Date()) return NextResponse.json({ error: "Event is not accepting submissions" }, { status: 400 });
+    const event = await prisma.companyEvent.findUnique({ where: { id }, select: { status: true, startDate: true, endDate: true } });
+    const now = new Date();
+    if (!event || event.status !== "PUBLISHED" || event.startDate > now || event.endDate < now) return NextResponse.json({ error: "Event is not accepting submissions right now" }, { status: 400 });
     const changed = await prisma.eventParticipation.updateMany({
       where: { eventId: id, userId: actor.id, status: { in: ["REGISTERED", "SUBMITTED"] } },
       data: { submissionUrl, status: "SUBMITTED" },
