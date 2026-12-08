@@ -37,19 +37,27 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { title, fileUrl, points, userId: targetUserId } = body;
 
-    if (!title || !fileUrl || points === undefined) {
+    if (typeof title !== "string" || !title.trim() || title.trim().length > 200 || typeof fileUrl !== "string" || !fileUrl.trim() || points === undefined) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+    if (typeof points !== "number" || !Number.isSafeInteger(points) || points < 0 || points > 100) {
+      return NextResponse.json({ error: "Points must be a whole number between 0 and 100" }, { status: 400 });
     }
 
     const finalUserId = isAdmin && targetUserId ? targetUserId : userId;
+    if (isAdmin && targetUserId && typeof targetUserId !== "string") {
+      return NextResponse.json({ error: "A valid student is required" }, { status: 400 });
+    }
+    const student = await prisma.user.findFirst({ where: { id: finalUserId, role: "STUDENT" }, select: { id: true } });
+    if (!student) return NextResponse.json({ error: "Student not found" }, { status: 404 });
 
     const certificate = await prisma.certificate.create({
       data: {
-        title,
-        fileUrl,
+        title: title.trim(),
+        fileUrl: fileUrl.trim(),
         points,
         userId: finalUserId,
-        verified: isAdmin, // Auto-verify if admin/teacher creates it
+        verified: false,
       },
       include: { user: true },
     });
