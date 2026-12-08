@@ -19,7 +19,12 @@ export default async function EventsPage() {
     prisma.companyEvent.findMany({
       where: isManager
         ? actor.role === "ADMIN" ? {} : { company: { createdById: actor.id } }
-        : { status: "PUBLISHED", endDate: { gte: new Date() } },
+        : {
+          OR: [
+            { status: "PUBLISHED", endDate: { gte: new Date() } },
+            { status: "CANCELLED", participations: { some: { userId: actor.id } } },
+          ],
+        },
       include: {
         company: { select: { id: true, name: true, logoUrl: true } },
         _count: { select: { participations: true } },

@@ -16,14 +16,26 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       where: { id, ...(actor.role === "ADMIN" ? {} : { company: { createdById: actor.id } }) },
     });
     if (!event) return NextResponse.json({ error: "Event not found" }, { status: 404 });
-    if (event.status !== "DRAFT") return NextResponse.json({ error: "Only draft events can be changed" }, { status: 409 });
 
     if (body.status === "CANCELLED") {
-      const cancelled = await prisma.companyEvent.updateMany({ where: { id, status: "DRAFT" }, data: { status: "CANCELLED" } });
-      if (!cancelled.count) return NextResponse.json({ error: "Event state changed; reload and try again" }, { status: 409 });
-      return NextResponse.json({ event: await prisma.companyEvent.findUniqueOrThrow({ where: { id } }) });
+      if (!["DRAFT", "PUBLISHED"].includes(event.status)) {
+        return NextResponse.json({ error: "Only draft or published events can be cancelled" }, { status: 409 });
+      }
+      const cancelled = await prisma.$transaction(async (tx) => {
+        const changed = await tx.companyEvent.updateMany({ where: { id, status: event.status }, data: { status: "CANCELLED" } });
+        if (!changed.count) return null;
+        await tx.auditLog.create({ data: {
+          actorId: actor.id, action: "UPDATE", entityType: "CompanyEvent", entityId: id,
+          oldValues: { status: event.status }, newValues: { status: "CANCELLED" },
+          reason: "Company cancelled event",
+        } });
+        return tx.companyEvent.findUniqueOrThrow({ where: { id } });
+      }, { isolationLevel: "Serializable" });
+      if (!cancelled) return NextResponse.json({ error: "Event state changed; reload and try again" }, { status: 409 });
+      return NextResponse.json({ event: cancelled });
     }
 
+    if (event.status !== "DRAFT") return NextResponse.json({ error: "Only draft events can be published" }, { status: 409 });
     if (body.status !== "PUBLISHED") return NextResponse.json({ error: "Status must be PUBLISHED or CANCELLED" }, { status: 400 });
     if (event.endDate <= new Date()) return NextResponse.json({ error: "Past events cannot be published" }, { status: 400 });
     const prizePool = validatePrizePool(event.prizePool);

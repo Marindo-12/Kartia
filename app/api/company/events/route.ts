@@ -16,7 +16,12 @@ export async function GET() {
       ? {}
       : actor.role === "COMPANY"
         ? { company: { createdById: actor.id } }
-        : { status: "PUBLISHED", endDate: { gte: new Date() } };
+        : {
+          OR: [
+            { status: "PUBLISHED", endDate: { gte: new Date() } },
+            { status: "CANCELLED", participations: { some: { userId: actor.id } } },
+          ],
+        };
     const events = await prisma.companyEvent.findMany({
       where,
       include: {
