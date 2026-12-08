@@ -9,6 +9,7 @@ type JobOffer = {
   company: { id: string; name: string; website: string | null; contactEmail: string | null; logoUrl: string | null };
 };
 type Company = { id: string; name: string };
+type JobApplication = { id: string; applicantName: string; applicantEmail: string; coverLetter: string | null; status: string; createdAt: string };
 const types = ["INTERNSHIP", "FULL_TIME", "PART_TIME", "APPRENTICESHIP"];
 const labels: Record<string, string> = { INTERNSHIP: "Internship", FULL_TIME: "Full time", PART_TIME: "Part time", APPRENTICESHIP: "Apprenticeship" };
 
@@ -19,6 +20,8 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
   const [applicationOfferId, setApplicationOfferId] = useState<string | null>(null);
   const [applicationStatuses, setApplicationStatuses] = useState<Record<string, string>>({});
   const [applicationBusy, setApplicationBusy] = useState<string | null>(null);
+  const [applicationsOfferId, setApplicationsOfferId] = useState<string | null>(null);
+  const [applicationsByOffer, setApplicationsByOffer] = useState<Record<string, JobApplication[]>>({});
   const canManage = role === "COMPANY" || role === "ADMIN";
 
   async function request(url: string, method: string, body?: unknown) {
@@ -81,6 +84,30 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
     } finally { setApplicationBusy(null); }
   }
 
+  async function toggleApplications(offer: JobOffer) {
+    if (applicationsOfferId === offer.id) { setApplicationsOfferId(null); return; }
+    setApplicationBusy(offer.id); setMessage("");
+    try {
+      const data = await request(`/api/company/jobs/${offer.id}/applications`, "GET");
+      setApplicationsByOffer((current) => ({ ...current, [offer.id]: data.applications }));
+      setApplicationsOfferId(offer.id);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not load applicants"); }
+    finally { setApplicationBusy(null); }
+  }
+
+  async function updateApplication(offer: JobOffer, application: JobApplication, status: string) {
+    setApplicationBusy(application.id); setMessage("");
+    try {
+      const data = await request(`/api/company/jobs/${offer.id}/applications`, "PATCH", { applicationId: application.id, status });
+      setApplicationsByOffer((current) => ({
+        ...current,
+        [offer.id]: (current[offer.id] ?? []).map((item) => item.id === application.id ? { ...item, status: data.application.status } : item),
+      }));
+      setMessage(`Application marked ${status.toLowerCase()}.`);
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not update application"); }
+    finally { setApplicationBusy(null); }
+  }
+
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -108,6 +135,10 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
       <section className="space-y-4">{offers.length === 0 ? <div className="rounded-2xl border border-dashed border-zinc-300 py-16 text-center text-zinc-500 dark:border-zinc-700">No active job listings right now.</div> : offers.map((offer) => <article key={offer.id} className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">
         <div className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-3xl"><div className="flex flex-wrap gap-2"><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200">{labels[offer.type] ?? offer.type}</span>{!offer.isActive && <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-600 dark:bg-zinc-700">Closed</span>}</div><h2 className="mt-2 text-xl font-bold">{offer.title}</h2><p className="mt-1 text-sm text-zinc-500">{offer.company.name} · {offer.remote ? "Remote eligible" : offer.location || "Location not specified"}</p><p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{offer.description}</p>{offer.requirements && <p className="mt-3 text-sm"><span className="font-semibold">Requirements: </span>{offer.requirements}</p>}<p className="mt-3 text-sm text-zinc-500">{offer.salaryMin !== null || offer.salaryMax !== null ? `${offer.salaryMin?.toLocaleString() ?? "—"} – ${offer.salaryMax?.toLocaleString() ?? "—"} MAD` : "Salary not listed"}</p></div>
         </div>
+        {canManage && <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-700">
+          <button disabled={applicationBusy === offer.id} onClick={() => toggleApplications(offer)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-zinc-600">{applicationBusy === offer.id ? "Loading…" : applicationsOfferId === offer.id ? "Hide applicants" : "View applicants"}</button>
+          {applicationsOfferId === offer.id && <div className="mt-4 space-y-3">{(applicationsByOffer[offer.id] ?? []).length === 0 ? <p className="text-sm text-zinc-500">No applications yet.</p> : (applicationsByOffer[offer.id] ?? []).map((application) => <article key={application.id} className="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{application.applicantName}</h3><a className="text-sm text-indigo-700 underline dark:text-indigo-300" href={`mailto:${application.applicantEmail}`}>{application.applicantEmail}</a><p className="mt-1 text-xs text-zinc-500">Applied {new Date(application.createdAt).toLocaleDateString()}</p></div><span className="rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-medium text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">{application.status}</span></div>{application.coverLetter && <p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{application.coverLetter}</p>}<div className="mt-3 flex flex-wrap gap-2">{["REVIEWING", "ACCEPTED", "REJECTED"].map((status) => <button key={status} disabled={application.status === status || applicationBusy === application.id} onClick={() => updateApplication(offer, application, status)} className="rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs disabled:opacity-40 dark:border-zinc-600">{status === "REVIEWING" ? "Mark reviewing" : status === "ACCEPTED" ? "Accept" : "Reject"}</button>)}</div></article>)}</div>}
+        </div>}
         {role === "STUDENT" && offer.isActive && <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-700">
           {applicationStatuses[offer.id] ? <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Application submitted · {applicationStatuses[offer.id].toLowerCase()}</p> : applicationOfferId === offer.id ? <form onSubmit={(event) => submitApplication(event, offer)} className="space-y-3">
             <p className="text-xs text-zinc-500">Submitting shares your account name and email with {offer.company.name}.</p>

@@ -6,17 +6,66 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const actor = session.user as { id: string; role?: string };
-  if (actor.role !== "STUDENT") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
 
   try {
+    if (actor.role === "STUDENT") {
     const application = await prisma.jobApplication.findUnique({
       where: { jobOfferId_studentId: { jobOfferId: id, studentId: actor.id } },
       select: { id: true, status: true, createdAt: true },
     });
     return NextResponse.json({ application });
+    }
+    if (actor.role !== "COMPANY" && actor.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+    const offer = await prisma.jobOffer.findFirst({
+      where: { id, ...(actor.role === "ADMIN" ? {} : { company: { createdById: actor.id } }) },
+      select: { id: true },
+    });
+    if (!offer) return NextResponse.json({ error: "Job offer not found" }, { status: 404 });
+    const applications = await prisma.jobApplication.findMany({
+      where: { jobOfferId: id },
+      select: { id: true, applicantName: true, applicantEmail: true, coverLetter: true, status: true, createdAt: true, updatedAt: true },
+      orderBy: { createdAt: "asc" },
+    });
+    return NextResponse.json({ applications });
   } catch {
-    return NextResponse.json({ error: "Could not load application status" }, { status: 500 });
+    return NextResponse.json({ error: "Could not load applications" }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const session = await auth();
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const actor = session.user as { id: string; role?: string };
+  if (actor.role !== "COMPANY" && actor.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const { id } = await params;
+
+  try {
+    const body = await request.json();
+    const allowedStatuses = ["REVIEWING", "ACCEPTED", "REJECTED"];
+    if (typeof body.applicationId !== "string" || !body.applicationId || !allowedStatuses.includes(body.status)) {
+      return NextResponse.json({ error: "Application and valid status are required" }, { status: 400 });
+    }
+    const application = await prisma.jobApplication.findFirst({
+      where: { id: body.applicationId, jobOfferId: id, ...(actor.role === "ADMIN" ? {} : { jobOffer: { company: { createdById: actor.id } } }) },
+      select: { id: true, status: true },
+    });
+    if (!application) return NextResponse.json({ error: "Application not found" }, { status: 404 });
+    if (application.status === body.status) return NextResponse.json({ application });
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const result = await tx.jobApplication.update({ where: { id: application.id }, data: { status: body.status }, select: { id: true, status: true } });
+      await tx.auditLog.create({ data: {
+        actorId: actor.id, action: "UPDATE", entityType: "JobApplication", entityId: application.id,
+        oldValues: { status: application.status }, newValues: { status: result.status },
+        reason: "Company updated job application status",
+      } });
+      return result;
+    });
+    return NextResponse.json({ application: updated });
+  } catch {
+    return NextResponse.json({ error: "Could not update application" }, { status: 500 });
   }
 }
 
