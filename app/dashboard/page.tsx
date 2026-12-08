@@ -5,6 +5,7 @@ import { TransactionTable } from "@/components/TransactionTable";
 import { BalanceCard } from "@/components/BalanceCard";
 import { SimulateScanButton } from "@/components/SimulateScanButton";
 import { getUserBalance } from "@/lib/meritScore";
+import { CompanyProfileConsent } from "@/components/CompanyProfileConsent";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -32,6 +33,9 @@ export default async function DashboardPage() {
   if (!user) {
     redirect("/login");
   }
+  const adultCutoff = new Date();
+  adultCutoff.setFullYear(adultCutoff.getFullYear() - 18);
+  const needsParentApproval = !user.birthDate || user.birthDate > adultCutoff;
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
@@ -60,6 +64,7 @@ export default async function DashboardPage() {
           <p className="text-zinc-500 dark:text-zinc-400">
             Your points balance, merit score, and transaction history
           </p>
+          {user.role === "STUDENT" && <div className="mt-5"><CompanyProfileConsent initialConsent={user.companyProfileConsent} parentApproved={user.parentCompanyProfileConsent} needsParentApproval={needsParentApproval} parentLinked={Boolean(user.parentId)} /></div>}
           {(["STUDENT", "COMPANY", "ADMIN"].includes(user.role)) && (
             <a href="/events" className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
               {user.role === "STUDENT" ? "Explore challenges" : "Manage company events"}
@@ -68,6 +73,11 @@ export default async function DashboardPage() {
           {(["STUDENT", "COMPANY", "ADMIN"].includes(user.role)) && (
             <a href="/jobs" className="ml-2 mt-4 inline-flex rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">
               {user.role === "STUDENT" ? "Explore jobs" : "Manage job listings"}
+            </a>
+          )}
+          {user.role === "COMPANY" && (
+            <a href="/company/talent" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
+              View opted-in talent
             </a>
           )}
           {user.role === "PARENT" && (

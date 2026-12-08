@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 
-type Child = { id: string; name: string; schoolLevel: string | null; points: number; spentToday: number; spentThisMonth: number };
+type Child = { id: string; name: string; schoolLevel: string | null; points: number; spentToday: number; spentThisMonth: number; parentCompanyProfileConsent: boolean };
 type Controls = { spendLimitDaily: number | null; spendLimitMonthly: number | null; blockedCategories: string[]; notifications: boolean };
 type AbsenceAlert = { id: string; childName: string; status: string; courseName: string | null; createdAt: string };
 const categories = [
@@ -16,6 +16,7 @@ export function ParentControlsClient({ children, initialControls, absenceAlerts 
   const [notifications, setNotifications] = useState(initialControls.notifications);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [consentBusy, setConsentBusy] = useState<string | null>(null);
   const totalToday = children.reduce((sum, child) => sum + child.spentToday, 0);
   const totalMonth = children.reduce((sum, child) => sum + child.spentThisMonth, 0);
 
@@ -38,6 +39,20 @@ export function ParentControlsClient({ children, initialControls, absenceAlerts 
     setBlocked((current) => current.includes(category) ? current.filter((item) => item !== category) : [...current, category]);
   }
 
+  async function toggleTalentApproval(child: Child) {
+    setConsentBusy(child.id); setMessage("");
+    try {
+      const response = await fetch(`/api/parent/children/${child.id}/talent-consent`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ approved: !child.parentCompanyProfileConsent }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not update approval");
+      window.location.reload();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not update approval"); }
+    finally { setConsentBusy(null); }
+  }
+
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -58,7 +73,7 @@ export function ParentControlsClient({ children, initialControls, absenceAlerts 
 
         <section className="mb-6 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">
           <h2 className="text-lg font-semibold">Linked children</h2>
-          <div className="mt-4 grid gap-3 md:grid-cols-2">{children.map((child) => <article key={child.id} className="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900"><div className="flex justify-between gap-3"><div><h3 className="font-semibold">{child.name}</h3><p className="text-sm text-zinc-500">{child.schoolLevel ?? "School level not set"}</p></div><p className="text-right text-sm"><span className="block text-lg font-bold">{child.points.toLocaleString()}</span><span className="text-zinc-500">points</span></p></div><div className="mt-3 flex gap-5 text-xs text-zinc-500"><span>Today: {child.spentToday.toLocaleString()} pts</span><span>This month: {child.spentThisMonth.toLocaleString()} pts</span></div></article>)}</div>
+          <div className="mt-4 grid gap-3 md:grid-cols-2">{children.map((child) => <article key={child.id} className="rounded-xl bg-zinc-50 p-4 dark:bg-zinc-900"><div className="flex justify-between gap-3"><div><h3 className="font-semibold">{child.name}</h3><p className="text-sm text-zinc-500">{child.schoolLevel ?? "School level not set"}</p></div><p className="text-right text-sm"><span className="block text-lg font-bold">{child.points.toLocaleString()}</span><span className="text-zinc-500">points</span></p></div><div className="mt-3 flex gap-5 text-xs text-zinc-500"><span>Today: {child.spentToday.toLocaleString()} pts</span><span>This month: {child.spentThisMonth.toLocaleString()} pts</span></div><div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700"><span className="text-xs text-zinc-600 dark:text-zinc-300">Company profile approval: {child.parentCompanyProfileConsent ? "Approved" : "Not approved"}</span><button type="button" disabled={consentBusy === child.id} onClick={() => toggleTalentApproval(child)} className="rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs font-medium disabled:opacity-50 dark:border-zinc-600">{consentBusy === child.id ? "Saving…" : child.parentCompanyProfileConsent ? "Revoke approval" : "Approve sharing"}</button></div></article>)}</div>
         </section>
 
         <form onSubmit={save} className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">

@@ -58,7 +58,7 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Kartia careers</p><h1 className="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">Internships & jobs</h1><p className="mt-2 text-zinc-500 dark:text-zinc-400">Opportunities shared by Kartia company partners.</p></div>
-        <div className="flex gap-3"><a href="/events" className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Challenges</a><a href="/dashboard" className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Dashboard</a></div>
+        <div className="flex gap-3">{role === "COMPANY" && <a href="/company/talent" className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Talent pool</a>}<a href="/events" className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Challenges</a><a href="/dashboard" className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Dashboard</a></div>
       </div>
 
       {message && <p role="status" className="mb-5 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">{message}</p>}
