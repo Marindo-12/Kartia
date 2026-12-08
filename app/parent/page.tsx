@@ -15,14 +15,16 @@ export default async function ParentPage() {
 
   const [children, profile] = await Promise.all([
     prisma.user.findMany({ where: { parentId: actor.id, role: "STUDENT" }, select: { id: true, name: true, schoolLevel: true }, orderBy: { name: "asc" } }),
-    prisma.parentProfile.findUnique({ where: { userId: actor.id }, select: { spendLimitDaily: true, spendLimitMonthly: true, blockedCategories: true } }),
+    prisma.parentProfile.findUnique({ where: { userId: actor.id }, select: { spendLimitDaily: true, spendLimitMonthly: true, blockedCategories: true, notifications: true } }),
   ]);
   const childIds = children.map((child) => child.id);
-  const [balances, dailySpending, monthlySpending] = childIds.length ? await Promise.all([
+  const absenceWindow = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+  const [balances, dailySpending, monthlySpending, attendanceAlerts] = childIds.length ? await Promise.all([
     prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, isContested: false }, _sum: { amount: true } }),
     prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...spendingSources] }, amount: { lt: 0 }, isContested: false, createdAt: { gte: startOfUtcDay() } }, _sum: { amount: true } }),
     prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...spendingSources] }, amount: { lt: 0 }, isContested: false, createdAt: { gte: startOfUtcMonth() } }, _sum: { amount: true } }),
-  ]) : [[], [], []];
+    prisma.attendance.findMany({ where: { userId: { in: childIds }, status: { in: ["ABSENT", "JUSTIFIED"] }, createdAt: { gte: absenceWindow } }, select: { id: true, userId: true, status: true, courseName: true, createdAt: true, user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 50 }),
+  ]) : [[], [], [], []];
   const toMap = (rows: Array<{ userId: string; _sum: { amount: number | null } }>) => new Map(rows.map((row) => [row.userId, row._sum.amount ?? 0]));
   const balanceMap = toMap(balances); const dailyMap = toMap(dailySpending); const monthlyMap = toMap(monthlySpending);
   const visibleChildren = children.map((child) => ({
@@ -30,8 +32,17 @@ export default async function ParentPage() {
     spentToday: Math.abs(dailyMap.get(child.id) ?? 0), spentThisMonth: Math.abs(monthlyMap.get(child.id) ?? 0),
   }));
 
+  const visibleAlerts = attendanceAlerts.map((attendance) => ({
+    id: attendance.id,
+    childName: attendance.user.name,
+    status: attendance.status,
+    courseName: attendance.courseName,
+    createdAt: attendance.createdAt.toISOString(),
+  }));
+
   return <ParentControlsClient
     children={visibleChildren}
-    initialControls={profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [] }}
+    absenceAlerts={visibleAlerts}
+    initialControls={profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [], notifications: true }}
   />;
 }

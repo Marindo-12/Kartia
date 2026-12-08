@@ -15,10 +15,10 @@ export async function GET() {
   try {
     const [children, profile] = await Promise.all([
       prisma.user.findMany({ where: { parentId: actor.id, role: "STUDENT" }, select: { id: true, name: true, schoolLevel: true }, orderBy: { name: "asc" } }),
-      prisma.parentProfile.findUnique({ where: { userId: actor.id }, select: { spendLimitDaily: true, spendLimitMonthly: true, blockedCategories: true } }),
+      prisma.parentProfile.findUnique({ where: { userId: actor.id }, select: { spendLimitDaily: true, spendLimitMonthly: true, blockedCategories: true, notifications: true } }),
     ]);
     const childIds = children.map((child) => child.id);
-    if (!childIds.length) return NextResponse.json({ children, controls: profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [] } });
+    if (!childIds.length) return NextResponse.json({ children, controls: profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [], notifications: true } });
 
     const [balances, daily, monthly] = await Promise.all([
       prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, isContested: false }, _sum: { amount: true } }),
@@ -34,7 +34,7 @@ export async function GET() {
         spentToday: Math.abs(dailyMap.get(child.id) ?? 0),
         spentThisMonth: Math.abs(monthlyMap.get(child.id) ?? 0),
       })),
-      controls: profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [] },
+      controls: profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [], notifications: true },
     });
   } catch {
     return NextResponse.json({ error: "Failed to load child accounts" }, { status: 500 });
