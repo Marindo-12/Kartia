@@ -20,8 +20,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   try {
     const body = await request.json();
-    if (!Array.isArray(body.awards) || body.awards.length < 1 || body.awards.length > 500) {
-      return NextResponse.json({ error: "Provide between 1 and 500 award decisions" }, { status: 400 });
+    if (!Array.isArray(body.awards) || body.awards.length > 500) {
+      return NextResponse.json({ error: "Provide up to 500 award decisions" }, { status: 400 });
     }
     const seenUsers = new Set<string>();
     const seenRanks = new Set<number>();
@@ -45,6 +45,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (event.status !== "PUBLISHED" || event.endDate > new Date()) throw new Error("Event must be complete before awarding prizes");
       const prizePool = validatePrizePool(event.prizePool);
       if (!prizePool) throw new Error("Event has no valid prize pool");
+      const participantCount = await tx.eventParticipation.count({ where: { eventId: id } });
+      if (participantCount !== body.awards.length) throw new Error("Submit an award decision for every participant");
 
       const outcomes = [];
       for (const award of body.awards as Array<{ userId: string; rank?: number }>) {
