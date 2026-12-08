@@ -14,7 +14,7 @@ export async function GET() {
 
   try {
     const [children, profile] = await Promise.all([
-      prisma.user.findMany({ where: { parentId: actor.id, role: "STUDENT" }, select: { id: true, name: true, email: true, schoolLevel: true }, orderBy: { name: "asc" } }),
+      prisma.user.findMany({ where: { parentId: actor.id, role: "STUDENT" }, select: { id: true, name: true, schoolLevel: true }, orderBy: { name: "asc" } }),
       prisma.parentProfile.findUnique({ where: { userId: actor.id }, select: { spendLimitDaily: true, spendLimitMonthly: true, blockedCategories: true } }),
     ]);
     const childIds = children.map((child) => child.id);
