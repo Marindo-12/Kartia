@@ -16,6 +16,9 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
   const [offers, setOffers] = useState(initialOffers);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [applicationOfferId, setApplicationOfferId] = useState<string | null>(null);
+  const [applicationStatuses, setApplicationStatuses] = useState<Record<string, string>>({});
+  const [applicationBusy, setApplicationBusy] = useState<string | null>(null);
   const canManage = role === "COMPANY" || role === "ADMIN";
 
   async function request(url: string, method: string, body?: unknown) {
@@ -54,6 +57,30 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
     finally { setBusy(false); }
   }
 
+  async function submitApplication(event: FormEvent<HTMLFormElement>, offer: JobOffer) {
+    event.preventDefault(); setApplicationBusy(offer.id); setMessage("");
+    const form = new FormData(event.currentTarget);
+    try {
+      const data = await request(`/api/company/jobs/${offer.id}/applications`, "POST", { coverLetter: form.get("coverLetter") });
+      setApplicationStatuses((current) => ({ ...current, [offer.id]: data.application.status }));
+      setApplicationOfferId(null);
+      setMessage("Application submitted. Your name and account email were shared with the hiring company.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not submit your application");
+    } finally { setApplicationBusy(null); }
+  }
+
+  async function beginApplication(offer: JobOffer) {
+    setApplicationBusy(offer.id); setMessage("");
+    try {
+      const data = await request(`/api/company/jobs/${offer.id}/applications`, "GET");
+      if (data.application) setApplicationStatuses((current) => ({ ...current, [offer.id]: data.application.status }));
+      else setApplicationOfferId(offer.id);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Could not check application status");
+    } finally { setApplicationBusy(null); }
+  }
+
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
@@ -80,8 +107,14 @@ export function JobsClient({ initialOffers, companies, role }: { initialOffers: 
 
       <section className="space-y-4">{offers.length === 0 ? <div className="rounded-2xl border border-dashed border-zinc-300 py-16 text-center text-zinc-500 dark:border-zinc-700">No active job listings right now.</div> : offers.map((offer) => <article key={offer.id} className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">
         <div className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-3xl"><div className="flex flex-wrap gap-2"><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200">{labels[offer.type] ?? offer.type}</span>{!offer.isActive && <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-600 dark:bg-zinc-700">Closed</span>}</div><h2 className="mt-2 text-xl font-bold">{offer.title}</h2><p className="mt-1 text-sm text-zinc-500">{offer.company.name} · {offer.remote ? "Remote eligible" : offer.location || "Location not specified"}</p><p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{offer.description}</p>{offer.requirements && <p className="mt-3 text-sm"><span className="font-semibold">Requirements: </span>{offer.requirements}</p>}<p className="mt-3 text-sm text-zinc-500">{offer.salaryMin !== null || offer.salaryMax !== null ? `${offer.salaryMin?.toLocaleString() ?? "—"} – ${offer.salaryMax?.toLocaleString() ?? "—"} MAD` : "Salary not listed"}</p></div>
-          <div className="flex flex-col gap-2">{role === "STUDENT" && offer.company.contactEmail && <a href={`mailto:${offer.company.contactEmail}?subject=${encodeURIComponent(`Application: ${offer.title}`)}`} className="rounded-lg bg-indigo-600 px-4 py-2 text-center text-sm font-semibold text-white">Contact employer</a>}{role === "STUDENT" && !offer.company.contactEmail && offer.company.website && <a href={offer.company.website} target="_blank" rel="noreferrer" className="rounded-lg bg-indigo-600 px-4 py-2 text-center text-sm font-semibold text-white">Company website</a>}{canManage && <button disabled={busy} onClick={() => setActive(offer, !offer.isActive)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-600">{offer.isActive ? "Close listing" : "Reactivate"}</button>}{role === "STUDENT" && !offer.company.contactEmail && !offer.company.website && <span className="text-sm text-zinc-500">Contact details unavailable</span>}</div>
         </div>
+        {role === "STUDENT" && offer.isActive && <div className="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-700">
+          {applicationStatuses[offer.id] ? <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">Application submitted · {applicationStatuses[offer.id].toLowerCase()}</p> : applicationOfferId === offer.id ? <form onSubmit={(event) => submitApplication(event, offer)} className="space-y-3">
+            <p className="text-xs text-zinc-500">Submitting shares your account name and email with {offer.company.name}.</p>
+            <label className="block text-sm">Cover letter (optional)<textarea name="coverLetter" maxLength={3000} rows={4} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
+            <div className="flex gap-2"><button disabled={applicationBusy === offer.id} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{applicationBusy === offer.id ? "Submitting…" : "Submit application"}</button><button type="button" onClick={() => setApplicationOfferId(null)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Cancel</button></div>
+          </form> : <button disabled={applicationBusy === offer.id} onClick={() => beginApplication(offer)} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{applicationBusy === offer.id ? "Checking…" : "Apply"}</button>}
+        </div>}
       </article>)}</section>
     </main>
   );

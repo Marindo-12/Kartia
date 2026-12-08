@@ -90,6 +90,7 @@ model User {
   accessLogs              AccessLog[]   @relation("UserAccessLogs")
   merchantTransactions    MerchantTransaction[] @relation("MerchantTransactions")
   eventParticipations     EventParticipation[] @relation("EventParticipations")
+  jobApplications         JobApplication[] @relation("JobApplications")
   buyerHandshakes         NFCHandshake[]   @relation("BuyerHandshakes")
   sellerHandshakes        NFCHandshake[]   @relation("SellerHandshakes")
   openedDisputes          Dispute[]        @relation("OpenedDisputes")
@@ -365,11 +366,30 @@ model JobOffer {
   salaryMax   Int?
   requirements String?
   isActive    Boolean  @default(true)
+  applications JobApplication[] @relation("JobOfferApplications")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([companyId])
   @@index([isActive])
+}
+
+model JobApplication {
+  id           String   @id @default(cuid())
+  jobOfferId   String
+  jobOffer     JobOffer @relation("JobOfferApplications", fields: [jobOfferId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User     @relation("JobApplications", fields: [studentId], references: [id], onDelete: Cascade)
+  applicantName  String
+  applicantEmail String
+  coverLetter  String?
+  status       String   @default("SUBMITTED") // SUBMITTED, REVIEWING, ACCEPTED, REJECTED
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([jobOfferId, studentId])
+  @@index([studentId])
+  @@index([jobOfferId, status])
 }
 
 // Student-to-Student Store
