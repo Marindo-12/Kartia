@@ -2,6 +2,8 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
+const productCategories = new Set(["BOOKS", "CREATIONS", "SERVICES", "TICKETS", "OTHER"]);
+
 export async function POST(request: Request) {
   const session = await auth();
 
@@ -21,6 +23,10 @@ export async function POST(request: Request) {
     if (!Number.isSafeInteger(price) || price <= 0 || !Number.isSafeInteger(stock) || stock <= 0 || stock > 10000) {
       return NextResponse.json({ error: "Price and stock must be valid positive integers" }, { status: 400 });
     }
+    const productCategory = category ?? "OTHER";
+    if (typeof productCategory !== "string" || !productCategories.has(productCategory)) {
+      return NextResponse.json({ error: "Choose a valid product category" }, { status: 400 });
+    }
 
     if (!["STUDENT", "VENDOR", "CLUB", "COMPANY", "ADMIN", "TEACHER"].includes(user.role ?? "")) {
       return NextResponse.json({ error: "Your role cannot create listings" }, { status: 403 });
@@ -37,7 +43,7 @@ export async function POST(request: Request) {
         description: description.trim().slice(0, 2000),
         price,
         stock,
-        category: category || "OTHER",
+        category: productCategory,
         sellerId: user.id,
         isStudentListing,
         moderationStatus,
