@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { enforceParentSpendingControls } from "@/lib/parentControls";
 import { NextResponse } from "next/server";
 
 export async function POST(request: Request) {
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
       if (!product || product.moderationStatus !== "APPROVED") throw new Error("Product is unavailable");
       if (product.sellerId === buyerId) throw new Error("You cannot buy your own listing");
       if (product.price <= 0 || product.stock < 1) throw new Error("Product is out of stock");
+      await enforceParentSpendingControls(tx, buyerId, product.price, product.category);
 
       const balance = await tx.transaction.aggregate({
         where: { userId: buyerId, isContested: false },

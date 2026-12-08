@@ -1,72 +1,49 @@
 import { auth } from "@/lib/auth";
+import { enforceParentSpendingControls } from "@/lib/parentControls";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
-import { calculatePointsBalance } from "@/lib/meritScore";
 
 export async function POST(request: Request) {
   const session = await auth();
-
-  if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const userRole = (session.user as any).role;
-  if (userRole !== "VENDOR" && userRole !== "TEACHER" && userRole !== "ADMIN") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const actor = session.user as { id: string; role?: string; name?: string };
+  if (!["VENDOR", "TEACHER", "ADMIN"].includes(actor.role ?? "")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   try {
     const body = await request.json();
-    const { cardUid, amount, type, note, vendorId } = body;
-
-    if (!cardUid || typeof amount !== "number" || !type) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    const { cardUid, amount, type, note } = body;
+    if (typeof cardUid !== "string" || !cardUid || !Number.isSafeInteger(amount) || typeof type !== "string" || !type.trim()) {
+      return NextResponse.json({ error: "Card, integer amount, and payment type are required" }, { status: 400 });
     }
+    if (amount >= 0) return NextResponse.json({ error: "Amount must be negative for charges" }, { status: 400 });
 
-    if (amount >= 0) {
-      return NextResponse.json({ error: "Amount must be negative for charges" }, { status: 400 });
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      const card = await tx.card.findUnique({ where: { uid: cardUid }, include: { user: { select: { id: true, name: true } } } });
+      if (!card) throw new Error("Card not found");
+      if (card.blocked) throw new Error("Card is blocked");
+      if (card.userId === actor.id) throw new Error("You cannot charge your own card");
+      if (card.user) await enforceParentSpendingControls(tx, card.userId, Math.abs(amount));
 
-    // Find card and user
-    const card = await prisma.card.findUnique({
-      where: { uid: cardUid },
-      include: { user: true },
-    });
+      const balanceAggregate = await tx.transaction.aggregate({
+        where: { userId: card.userId, isContested: false }, _sum: { amount: true },
+      });
+      const balance = balanceAggregate._sum.amount ?? 0;
+      if (balance + amount < 0) throw new Error("Insufficient balance");
 
-    if (!card) {
-      return NextResponse.json({ error: "Card not found" }, { status: 404 });
-    }
-
-    if (card.blocked) {
-      return NextResponse.json({ error: "Card is blocked" }, { status: 400 });
-    }
-
-    // Check user balance (spendable points only)
-    const balance = await calculatePointsBalance(card.userId);
-
-    if (balance + amount < 0) {
-      return NextResponse.json({ error: "Insufficient balance", balance }, { status: 400 });
-    }
-
-    // Create transaction with VENDOR_PAYMENT source
-    const transaction = await prisma.transaction.create({
-      data: {
+      const transaction = await tx.transaction.create({ data: {
         userId: card.userId,
         amount,
-        type,
-        note: note || `${type} payment by ${(session.user as any).name}`,
+        type: type.trim().slice(0, 80),
+        note: typeof note === "string" && note.trim() ? note.trim().slice(0, 500) : `${type.trim()} payment by ${actor.name ?? "vendor"}`,
         source: "VENDOR_PAYMENT",
-      },
-    });
+      } });
+      return { transaction, balance: balance + amount, studentName: card.user.name };
+    }, { isolationLevel: "Serializable" });
 
-    return NextResponse.json({
-      success: true,
-      transaction,
-      newBalance: balance + amount,
-      studentName: card.user.name,
-    });
+    return NextResponse.json({ success: true, ...result, newBalance: result.balance });
   } catch (error) {
-    console.error("Vendor charge error:", error);
-    return NextResponse.json({ error: "Failed to process payment" }, { status: 500 });
+    const message = error instanceof Error ? error.message : "Failed to process payment";
+    const status = message === "Card not found" ? 404 : message === "Insufficient balance" || message.includes("limit") || message.includes("blocked") || message.includes("own card") ? 400 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }
