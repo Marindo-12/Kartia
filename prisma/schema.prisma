@@ -81,6 +81,7 @@ model User {
   createdRules            Rule[]        @relation("CreatedRules")
   auditLogs               AuditLog[]    @relation("AuditLogs")
   createdCompanies        Company[]     @relation("CreatedCompanies")
+  ownedMerchants          MerchantPartner[] @relation("MerchantOwner")
   parentProfile           ParentProfile? @relation("ParentProfile")
   streak                  Streak?       @relation("UserStreak")
   missions                UserMission[] @relation("UserMissions")
@@ -602,6 +603,8 @@ model AccessLog {
 
 model MerchantPartner {
   id              String   @id @default(cuid())
+  ownerId         String?
+  owner           User?    @relation("MerchantOwner", fields: [ownerId], references: [id], onDelete: SetNull)
   name            String
   category        String   // CAFE, BOOKSTORE, TRANSPORT, GYM, RESTAURANT, OTHER
   description     String?
@@ -615,6 +618,8 @@ model MerchantPartner {
   transactions    MerchantTransaction[] @relation("MerchantTransactions")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  @@index([ownerId])
 }
 
 model MerchantTransaction {

@@ -50,6 +50,15 @@ async function main() {
   });
   console.log("Created teacher:", teacher.email);
 
+  // Create vendor account for the seeded campus merchant
+  const vendorPassword = await bcrypt.hash("vendor123", 12);
+  const vendor = await prisma.user.upsert({
+    where: { email: "cafe@campus.ma" },
+    update: {},
+    create: { email: "cafe@campus.ma", name: "Campus Cafe Vendor", password: vendorPassword, role: "VENDOR" },
+  });
+  console.log("Created vendor:", vendor.email);
+
   // Create student users
   const studentPassword = await bcrypt.hash("password123", 12);
   const student1 = await prisma.user.upsert({
@@ -611,9 +620,10 @@ async function main() {
   // Create MerchantPartner
   const merchant = await prisma.merchantPartner.upsert({
     where: { id: "merchant-campus-cafe" },
-    update: {},
+    update: { ownerId: vendor.id },
     create: {
       id: "merchant-campus-cafe",
+      ownerId: vendor.id,
       name: "Campus Cafe",
       category: "CAFE",
       description: "Coffee and snacks on campus",
