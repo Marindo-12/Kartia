@@ -55,6 +55,27 @@ export function CardManagement({ cards, users }: CardManagementProps) {
     }
   };
 
+  const handleReplace = async (card: Card) => {
+    if (!card.blocked) {
+      alert("Block the lost card before issuing a replacement.");
+      return;
+    }
+    const uid = window.prompt(`Enter the UID for ${card.user?.name ?? "this student's"} replacement card:`)?.trim();
+    if (!uid || !confirm(`Issue a new card to ${card.user?.name ?? "this student"} and keep the old card blocked?`)) return;
+    try {
+      const response = await fetch(`/api/admin/cards/${card.id}/replace`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not replace card");
+      window.location.reload();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Could not replace card");
+    }
+  };
+
   const handleBlock = async (id: string, blocked: boolean) => {
     try {
       const res = await fetch(`/api/cards/${id}`, {
@@ -125,6 +146,12 @@ export function CardManagement({ cards, users }: CardManagementProps) {
                     >
                       Edit
                     </button>
+                    {card.blocked && <button
+                      onClick={() => handleReplace(card)}
+                      className="px-2 py-1 text-xs bg-indigo-100 text-indigo-700 hover:bg-indigo-200 rounded"
+                    >
+                      Replace
+                    </button>}
                     <button
                       onClick={() => handleDelete(card.id)}
                       className="px-2 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded"
