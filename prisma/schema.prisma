@@ -56,6 +56,10 @@ model User {
   meritScore              Int      @default(0)
   level                   UserLevel @default(BRONZE)
   schoolLevel             String?  // PRIMARY, MIDDLE, HIGH, UNIVERSITY
+  companyProfileConsent   Boolean  @default(false)
+  companyProfileConsentAt DateTime?
+  parentCompanyProfileConsent Boolean @default(false)
+  parentCompanyProfileConsentAt DateTime?
   birthDate               DateTime?
   parentId                String?
   parent                  User?    @relation("ParentChild", fields: [parentId], references: [id], map: "User_parent_fkey")
