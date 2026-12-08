@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 interface VendorPaymentProps {
-  currentVendorId: string;
+  merchants: Array<{ id: string; name: string; commissionRate: number }>;
 }
 
 const paymentTypes = [
@@ -12,14 +12,19 @@ const paymentTypes = [
   { type: "STORE", label: "Store Purchase", amount: -10, icon: "🛍️", color: "bg-green-600" },
 ];
 
-export function VendorPayment({ currentVendorId }: VendorPaymentProps) {
+export function VendorPayment({ merchants }: VendorPaymentProps) {
   const [selectedType, setSelectedType] = useState<typeof paymentTypes[0]>(paymentTypes[0]);
+  const [merchantId, setMerchantId] = useState(merchants[0]?.id ?? "");
   const [cardUid, setCardUid] = useState("");
   const [customAmount, setCustomAmount] = useState("");
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [processing, setProcessing] = useState(false);
 
   const handlePayment = async () => {
+    if (!merchantId) {
+      setMessage({ type: "error", text: "This account has no active merchant partner" });
+      return;
+    }
     if (!cardUid.trim()) {
       setMessage({ type: "error", text: "Please enter a card UID" });
       return;
@@ -43,7 +48,7 @@ export function VendorPayment({ currentVendorId }: VendorPaymentProps) {
           amount,
           type: selectedType.type,
           note: `${selectedType.label} payment`,
-          vendorId: currentVendorId,
+          merchantId,
         }),
       });
 
@@ -53,7 +58,7 @@ export function VendorPayment({ currentVendorId }: VendorPaymentProps) {
         throw new Error(data.error || "Payment failed");
       }
 
-      setMessage({ type: "success", text: `Charged ${Math.abs(amount)} pts (${selectedType.label})` });
+      setMessage({ type: "success", text: `Charged ${Math.abs(amount)} pts at ${data.merchant}. Commission: ${data.commission} pts.` });
       setCardUid("");
       setCustomAmount("");
     } catch (error) {
@@ -71,6 +76,7 @@ export function VendorPayment({ currentVendorId }: VendorPaymentProps) {
       </div>
 
       <div className="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 p-6 mb-6">
+        {merchants.length === 0 ? <p className="mb-6 rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950 dark:text-amber-200">No active merchant is assigned to this account. Ask an administrator to link your vendor account to a merchant partner.</p> : <div className="mb-6"><label className="mb-2 block text-sm font-medium text-zinc-700 dark:text-zinc-300">Merchant partner</label><select value={merchantId} onChange={(event) => setMerchantId(event.target.value)} className="w-full rounded-lg border border-zinc-300 bg-white px-4 py-3 dark:border-zinc-600 dark:bg-zinc-700">{merchants.map((merchant) => <option key={merchant.id} value={merchant.id}>{merchant.name} · {Math.round(merchant.commissionRate * 100)}% commission</option>)}</select></div>}
         <div className="mb-6">
           <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Card UID</label>
           <input
@@ -120,7 +126,7 @@ export function VendorPayment({ currentVendorId }: VendorPaymentProps) {
 
         <button
           onClick={handlePayment}
-          disabled={processing || !cardUid.trim()}
+          disabled={processing || !cardUid.trim() || !merchantId}
           className="w-full py-4 px-6 bg-blue-600 text-white text-lg font-semibold rounded-xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
           {processing ? "Processing..." : `Charge ${Math.abs(customAmount ? parseInt(customAmount) : selectedType.amount)} pts`}

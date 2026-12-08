@@ -15,9 +15,11 @@ export default async function VendorPage() {
     redirect("/dashboard");
   }
 
-  const vendors = await prisma.user.findMany({
-    where: { role: { in: ["VENDOR", "TEACHER", "ADMIN"] } },
-    select: { id: true, name: true, role: true },
+  const actorId = (session.user as any).id;
+  const merchants = await prisma.merchantPartner.findMany({
+    where: { isActive: true, ...(userRole === "VENDOR" ? { ownerId: actorId } : {}) },
+    select: { id: true, name: true, commissionRate: true },
+    orderBy: { name: "asc" },
   });
 
   return (
@@ -37,7 +39,7 @@ export default async function VendorPage() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-8">
-        <VendorPayment currentVendorId={(session.user as any).id} />
+        <VendorPayment merchants={merchants} />
       </main>
     </div>
   );
