@@ -25,6 +25,7 @@ export default async function DashboardPage() {
         txs: {
           orderBy: { createdAt: "desc" },
           take: 50,
+          include: { contestation: true },
         },
       },
     }),
@@ -114,7 +115,7 @@ export default async function DashboardPage() {
               level={balanceData.level}
               levelProgress={balanceData.levelProgress}
             />
-            <TransactionTable transactions={user.txs} />
+            <TransactionTable transactions={user.txs} canContest={user.role === "STUDENT"} now={Date.now()} />
           </div>
           <div>
             {demoStudents.length > 0 && <SimulateScanButton students={demoStudents} />}

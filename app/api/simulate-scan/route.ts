@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const transaction = await prisma.$transaction(async (tx) => {
       if (action.amount < 0) {
         await enforceParentSpendingControls(tx, userId, Math.abs(action.amount));
-        const balance = await tx.transaction.aggregate({ where: { userId, isContested: false }, _sum: { amount: true } });
+        const balance = await tx.transaction.aggregate({ where: { userId, OR: [{ isContested: false }, { isContested: true, amount: { lt: 0 } }] }, _sum: { amount: true } });
         if ((balance._sum.amount ?? 0) + action.amount < 0) throw new Error("Insufficient balance");
       }
       return tx.transaction.create({ data: {

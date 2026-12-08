@@ -1,7 +1,14 @@
+"use client";
+
+import { useState } from "react";
 import { Transaction } from "@prisma/client";
 
+type TransactionRow = Transaction & { contestation: { id: string; status: string; reason: string; reviewNote: string | null } | null };
+
 interface TransactionTableProps {
-  transactions: Transaction[];
+  transactions: TransactionRow[];
+  canContest: boolean;
+  now: number;
 }
 
 const typeColors: Record<string, string> = {
@@ -16,7 +23,27 @@ const typeColors: Record<string, string> = {
   CERTIFICATE: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400",
 };
 
-export function TransactionTable({ transactions }: TransactionTableProps) {
+export function TransactionTable({ transactions, canContest, now }: TransactionTableProps) {
+  const [submitting, setSubmitting] = useState<string | null>(null);
+
+  async function contest(transaction: TransactionRow) {
+    const reason = window.prompt("Explain why this point transaction is incorrect (5 to 1,000 characters):")?.trim();
+    if (!reason) return;
+    setSubmitting(transaction.id);
+    try {
+      const response = await fetch("/api/student/contestations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ transactionId: transaction.id, reason }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not submit contestation");
+      window.location.reload();
+    } catch (error) {
+      window.alert(error instanceof Error ? error.message : "Could not submit contestation");
+      setSubmitting(null);
+    }
+  }
   if (transactions.length === 0) {
     return (
       <div className="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 p-8 text-center">
@@ -43,6 +70,7 @@ export function TransactionTable({ transactions }: TransactionTableProps) {
               <th className="px-4 py-3 text-right text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">
                 Amount
               </th>
+              {canContest && <th className="px-4 py-3 text-left text-xs font-semibold text-zinc-500 dark:text-zinc-400 uppercase tracking-wider">Contestation</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-200 dark:divide-zinc-700">
@@ -74,6 +102,7 @@ export function TransactionTable({ transactions }: TransactionTableProps) {
                     {tx.amount >= 0 ? "+" : ""}{tx.amount.toLocaleString()}
                   </span>
                 </td>
+                {canContest && <td className="px-4 py-3 text-sm">{tx.contestation ? <div><span className="font-medium">{tx.contestation.status}</span>{tx.contestation.reviewNote && <p className="mt-1 max-w-56 text-xs text-zinc-500">{tx.contestation.reviewNote}</p>}</div> : !tx.isContested && tx.source !== "STORE_PURCHASE" && tx.type !== "STORE_PURCHASE" && now >= new Date(tx.createdAt).getTime() && now - new Date(tx.createdAt).getTime() <= 48 * 60 * 60 * 1000 ? <button type="button" disabled={submitting === tx.id} onClick={() => contest(tx)} className="text-xs font-medium text-blue-700 underline disabled:opacity-50 dark:text-blue-300">{submitting === tx.id ? "Submitting…" : "Contest within 48h"}</button> : <span className="text-xs text-zinc-400">—</span>}</td>}
               </tr>
             ))}
           </tbody>

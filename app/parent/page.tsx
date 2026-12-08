@@ -20,9 +20,9 @@ export default async function ParentPage() {
   const childIds = children.map((child) => child.id);
   const absenceWindow = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
   const [balances, dailySpending, monthlySpending, attendanceAlerts] = childIds.length ? await Promise.all([
-    prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, isContested: false }, _sum: { amount: true } }),
-    prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...spendingSources] }, amount: { lt: 0 }, isContested: false, createdAt: { gte: startOfUtcDay() } }, _sum: { amount: true } }),
-    prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...spendingSources] }, amount: { lt: 0 }, isContested: false, createdAt: { gte: startOfUtcMonth() } }, _sum: { amount: true } }),
+    prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, OR: [{ isContested: false }, { isContested: true, amount: { lt: 0 } }] }, _sum: { amount: true } }),
+    prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...spendingSources] }, amount: { lt: 0 }, createdAt: { gte: startOfUtcDay() } }, _sum: { amount: true } }),
+    prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...spendingSources] }, amount: { lt: 0 }, createdAt: { gte: startOfUtcMonth() } }, _sum: { amount: true } }),
     prisma.attendance.findMany({ where: { userId: { in: childIds }, status: { in: ["ABSENT", "JUSTIFIED"] }, createdAt: { gte: absenceWindow } }, select: { id: true, userId: true, status: true, courseName: true, createdAt: true, user: { select: { name: true } } }, orderBy: { createdAt: "desc" }, take: 50 }),
   ]) : [[], [], [], []];
   const toMap = (rows: Array<{ userId: string; _sum: { amount: number | null } }>) => new Map(rows.map((row) => [row.userId, row._sum.amount ?? 0]));

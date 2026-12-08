@@ -33,11 +33,11 @@ export async function enforceParentSpendingControls(
   const now = new Date();
   const [daily, monthly] = await Promise.all([
     tx.transaction.aggregate({
-      where: { userId: { in: userIds }, source: { in: [...spendSources] }, amount: { lt: 0 }, isContested: false, createdAt: { gte: utcDayStart(now) } },
+      where: { userId: { in: userIds }, source: { in: [...spendSources] }, amount: { lt: 0 }, createdAt: { gte: utcDayStart(now) } },
       _sum: { amount: true },
     }),
     tx.transaction.aggregate({
-      where: { userId: { in: userIds }, source: { in: [...spendSources] }, amount: { lt: 0 }, isContested: false, createdAt: { gte: utcMonthStart(now) } },
+      where: { userId: { in: userIds }, source: { in: [...spendSources] }, amount: { lt: 0 }, createdAt: { gte: utcMonthStart(now) } },
       _sum: { amount: true },
     }),
   ]);

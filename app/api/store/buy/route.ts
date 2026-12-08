@@ -21,7 +21,7 @@ export async function POST(request: Request) {
       await enforceParentSpendingControls(tx, buyerId, product.price, product.category);
 
       const balance = await tx.transaction.aggregate({
-        where: { userId: buyerId, isContested: false },
+        where: { userId: buyerId, OR: [{ isContested: false }, { isContested: true, amount: { lt: 0 } }] },
         _sum: { amount: true },
       });
       const points = balance._sum.amount ?? 0;

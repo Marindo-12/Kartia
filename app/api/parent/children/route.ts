@@ -21,9 +21,9 @@ export async function GET() {
     if (!childIds.length) return NextResponse.json({ children, controls: profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [], notifications: true } });
 
     const [balances, daily, monthly] = await Promise.all([
-      prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, isContested: false }, _sum: { amount: true } }),
-      prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...sources] }, amount: { lt: 0 }, isContested: false, createdAt: { gte: dayStart() } }, _sum: { amount: true } }),
-      prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...sources] }, amount: { lt: 0 }, isContested: false, createdAt: { gte: monthStart() } }, _sum: { amount: true } }),
+      prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, OR: [{ isContested: false }, { isContested: true, amount: { lt: 0 } }] }, _sum: { amount: true } }),
+      prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...sources] }, amount: { lt: 0 }, createdAt: { gte: dayStart() } }, _sum: { amount: true } }),
+      prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...sources] }, amount: { lt: 0 }, createdAt: { gte: monthStart() } }, _sum: { amount: true } }),
     ]);
     const asMap = (rows: Array<{ userId: string; _sum: { amount: number | null } }>) => new Map(rows.map((row) => [row.userId, row._sum.amount ?? 0]));
     const balanceMap = asMap(balances); const dailyMap = asMap(daily); const monthlyMap = asMap(monthly);

@@ -20,7 +20,7 @@ export async function calculatePointsBalance(userId: string): Promise<number> {
   const transactions = await prisma.transaction.findMany({
     where: {
       userId,
-      isContested: false,
+      OR: [{ isContested: false }, { isContested: true, amount: { lt: 0 } }],
     },
     select: { amount: true, source: true },
   });
@@ -187,7 +187,7 @@ export async function canAfford(userId: string, amountOrProductId: number | stri
  */
 export async function getTransactionBreakdown(userId: string) {
   const transactions = await prisma.transaction.findMany({
-    where: { userId, isContested: false },
+    where: { userId, OR: [{ isContested: false }, { isContested: true, amount: { lt: 0 } }] },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,

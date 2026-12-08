@@ -33,7 +33,7 @@ export async function POST(request: Request) {
       if (card.user) await enforceParentSpendingControls(tx, card.userId, Math.abs(amount));
 
       const balanceAggregate = await tx.transaction.aggregate({
-        where: { userId: card.userId, isContested: false }, _sum: { amount: true },
+        where: { userId: card.userId, OR: [{ isContested: false }, { isContested: true, amount: { lt: 0 } }] }, _sum: { amount: true },
       });
       const balance = balanceAggregate._sum.amount ?? 0;
       if (balance + amount < 0) throw new Error("Insufficient balance");
