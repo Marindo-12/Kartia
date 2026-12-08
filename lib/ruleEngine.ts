@@ -72,34 +72,33 @@ export async function findMatchingRules(
         { validUntil: { gte: new Date() } },
       ],
     },
-    orderBy: [
-      // Most specific hierarchy first
-      { hierarchy: "asc" }, // TEACHER_COURSE=3, DEPARTMENT=2, ESTABLISHMENT=1, PLATFORM=0
-      // Then by teacher/course/department/establishment specificity
-      { teacherId: "desc" },
-      { courseId: "desc" },
-      { departmentId: "desc" },
-      { establishmentId: "desc" },
-    ],
+    orderBy: { createdAt: "desc" },
   });
 
   // Filter rules that match the context
   return rules.filter((rule) => {
     // TEACHER_COURSE: must match teacherId and optionally courseId
     if (rule.hierarchy === "TEACHER_COURSE") {
-      if (context.teacherId && rule.teacherId !== context.teacherId) return false;
-      if (context.courseId && rule.courseId && rule.courseId !== context.courseId) return false;
+      if (!context.teacherId || rule.teacherId !== context.teacherId) return false;
+      if (rule.courseId && rule.courseId !== context.courseId) return false;
     }
     // DEPARTMENT: must match departmentId
     if (rule.hierarchy === "DEPARTMENT") {
-      if (context.departmentId && rule.departmentId !== context.departmentId) return false;
+      if (!context.departmentId || rule.departmentId !== context.departmentId) return false;
     }
     // ESTABLISHMENT: must match establishmentId
     if (rule.hierarchy === "ESTABLISHMENT") {
-      if (context.establishmentId && rule.establishmentId !== context.establishmentId) return false;
+      if (!context.establishmentId || rule.establishmentId !== context.establishmentId) return false;
     }
     // PLATFORM: no context required, applies globally
     return true;
+  }).sort((a, b) => {
+    const priority: Record<RuleHierarchy, number> = { PLATFORM: 0, ESTABLISHMENT: 1, DEPARTMENT: 2, TEACHER_COURSE: 3 };
+    return priority[b.hierarchy] - priority[a.hierarchy]
+      || Number(Boolean(b.courseId)) - Number(Boolean(a.courseId))
+      || Number(Boolean(b.teacherId)) - Number(Boolean(a.teacherId))
+      || Number(Boolean(b.departmentId)) - Number(Boolean(a.departmentId))
+      || Number(Boolean(b.establishmentId)) - Number(Boolean(a.establishmentId));
   });
 }
 
@@ -124,79 +123,71 @@ function checkRuleConditions(rule: { conditions?: RuleConditions }, metadata: Re
   return true;
 }
 
-/**
- * Check teacher's budget for a rule
- */
-export async function checkRuleBudget(
-  ruleId: string,
-  teacherId: string,
-  points: number
-): Promise<{ allowed: boolean; reason?: string }> {
-  const budget = await prisma.ruleBudget.findUnique({
-    where: { ruleId_teacherId: { ruleId, teacherId } },
-  });
-
-  if (!budget) {
-    // No budget set = unlimited
-    return { allowed: true };
-  }
-
-  const now = new Date();
-  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-  // Reset counters if needed
-  if (budget.lastReset < startOfDay) {
-    await prisma.ruleBudget.update({
-      where: { id: budget.id },
-      data: {
-        usedToday: 0,
-        usedWeek: budget.lastReset < startOfWeek ? 0 : budget.usedWeek,
-        usedMonth: budget.lastReset < startOfMonth ? 0 : budget.usedMonth,
-        lastReset: now,
-      },
-    });
-    // Re-fetch after reset
-    const updatedBudget = await prisma.ruleBudget.findUnique({ where: { id: budget.id } });
-    if (updatedBudget) {
-      return checkRuleBudget(ruleId, teacherId, points);
-    }
-  }
-
-  const newDaily = (budget.usedToday || 0) + points;
-  const newWeekly = (budget.usedWeek || 0) + points;
-  const newMonthly = (budget.usedMonth || 0) + points;
-
-  if (newDaily > budget.dailyCap) {
-    return { allowed: false, reason: `Daily cap exceeded (${budget.dailyCap} pts)` };
-  }
-  if (newWeekly > budget.weeklyCap) {
-    return { allowed: false, reason: `Weekly cap exceeded (${budget.weeklyCap} pts)` };
-  }
-  if (newMonthly > budget.monthlyCap) {
-    return { allowed: false, reason: `Monthly cap exceeded (${budget.monthlyCap} pts)` };
-  }
-
-  return { allowed: true };
+function utcPeriodStarts(now: Date) {
+  const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const week = new Date(day);
+  const daysSinceMonday = (day.getUTCDay() + 6) % 7;
+  week.setUTCDate(week.getUTCDate() - daysSinceMonday);
+  const month = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  return { day, week, month };
 }
 
-/**
- * Increment teacher's budget usage
- */
-export async function incrementRuleBudget(
+/** Reserve points against current ledger usage before writing a rule reward. */
+async function reserveRuleBudget(
+  tx: Prisma.TransactionClient,
   ruleId: string,
   teacherId: string,
   points: number
-): Promise<void> {
-  await prisma.ruleBudget.update({
+): Promise<boolean> {
+  if (points <= 0) return true;
+  const budget = await tx.ruleBudget.findUnique({
     where: { ruleId_teacherId: { ruleId, teacherId } },
-    data: {
-      usedToday: { increment: points },
-      usedWeek: { increment: points },
-      usedMonth: { increment: points },
-    },
   });
+  if (!budget) return true;
+  const now = new Date();
+  const starts = utcPeriodStarts(now);
+  const [daily, weekly, monthly] = await Promise.all([
+    tx.transaction.aggregate({ where: { ruleId, validatorId: teacherId, amount: { gt: 0 }, createdAt: { gte: starts.day } }, _sum: { amount: true } }),
+    tx.transaction.aggregate({ where: { ruleId, validatorId: teacherId, amount: { gt: 0 }, createdAt: { gte: starts.week } }, _sum: { amount: true } }),
+    tx.transaction.aggregate({ where: { ruleId, validatorId: teacherId, amount: { gt: 0 }, createdAt: { gte: starts.month } }, _sum: { amount: true } }),
+  ]);
+  const usedToday = daily._sum.amount ?? 0;
+  const usedWeek = weekly._sum.amount ?? 0;
+  const usedMonth = monthly._sum.amount ?? 0;
+  if (usedToday + points > budget.dailyCap || usedWeek + points > budget.weeklyCap || usedMonth + points > budget.monthlyCap) return false;
+
+  // The version check serializes reservations for this rule and teacher. The caller
+  // writes the reward in this same Serializable transaction, so concurrent grants
+  // cannot both spend the same remaining budget.
+  const reservation = await tx.ruleBudget.updateMany({
+    where: { id: budget.id, updatedAt: budget.updatedAt },
+    data: { usedToday: usedToday + points, usedWeek: usedWeek + points, usedMonth: usedMonth + points, lastReset: now },
+  });
+  return reservation.count === 1;
+}
+
+async function createRuleTransaction(
+  rule: { id: string; points: number; hierarchy: RuleHierarchy; teacherId?: string | null },
+  data: Prisma.TransactionUncheckedCreateInput,
+) {
+  return runSerializable(async (tx) => {
+    if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
+      const allowed = await reserveRuleBudget(tx, rule.id, rule.teacherId, rule.points);
+      if (!allowed) return null;
+    }
+    return tx.transaction.create({ data });
+  });
+}
+
+async function runSerializable<T>(operation: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await prisma.$transaction(operation, { isolationLevel: "Serializable" });
+    } catch (error) {
+      const isSerializationConflict = error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2034";
+      if (!isSerializationConflict || attempt >= 2) throw error;
+    }
+  }
 }
 
 /**
@@ -207,34 +198,20 @@ export async function processAttendance(input: AttendanceInput): Promise<{
   transactions: Array<{ id: string; amount: number; source: TransactionSource }>;
 }> {
   const eventType = mapStatusToEventType(input.status);
-
-  // Find matching rules (teacher/course context)
   const rules = await findMatchingRules(eventType, {
     teacherId: input.validatedById,
     courseId: input.courseId,
   });
+  return runSerializable(async (tx) => {
+    let appliedRule: string | undefined;
+    let totalPoints = 0;
+    const transactions: Array<{ id: string; amount: number; source: TransactionSource }> = [];
+    for (const rule of rules) {
+      if (!checkRuleConditions(rule, input.metadata || {})) continue;
+      if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId &&
+          !(await reserveRuleBudget(tx, rule.id, rule.teacherId, rule.points))) continue;
 
-  let totalPoints = 0;
-  const appliedRules: string[] = [];
-  const transactions: Array<{ id: string; amount: number; source: TransactionSource }> = [];
-
-  // Apply the most specific matching rule
-  for (const rule of rules) {
-    // Check conditions
-    if (!checkRuleConditions(rule, input.metadata || {})) continue;
-
-    // Check budget if teacher rule
-    if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
-      const budgetCheck = await checkRuleBudget(rule.id, rule.teacherId, rule.points);
-      if (!budgetCheck.allowed) {
-        console.log(`Budget exceeded for rule ${rule.id}: ${budgetCheck.reason}`);
-        continue;
-      }
-    }
-
-    // Create transaction for this rule
-    const tx = await prisma.transaction.create({
-      data: {
+      const reward = await tx.transaction.create({ data: {
         userId: input.userId,
         amount: rule.points,
         type: eventType,
@@ -251,30 +228,14 @@ export async function processAttendance(input: AttendanceInput): Promise<{
           ruleName: rule.name,
           ruleHierarchy: rule.hierarchy,
         },
-      },
-    });
-
-    transactions.push({
-      id: tx.id,
-      amount: tx.amount,
-      source: tx.source,
-    });
-
-    // Increment budget
-    if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
-      await incrementRuleBudget(rule.id, rule.teacherId, rule.points);
+      } });
+      transactions.push({ id: reward.id, amount: reward.amount, source: reward.source });
+      totalPoints = rule.points;
+      appliedRule = rule.id;
+      break;
     }
 
-    totalPoints += rule.points;
-    appliedRules.push(rule.id);
-
-    // Only apply the most specific matching rule (first match)
-    break;
-  }
-
-  // Create attendance record
-  const attendance = await prisma.attendance.create({
-    data: {
+    const attendance = await tx.attendance.create({ data: {
       userId: input.userId,
       sessionId: input.sessionId,
       courseId: input.courseId,
@@ -283,15 +244,10 @@ export async function processAttendance(input: AttendanceInput): Promise<{
       points: totalPoints,
       scannedAt: input.scannedAt || new Date(),
       validatedById: input.validatedById,
-      metadata: {
-        ...input.metadata,
-        appliedRules,
-        ruleCount: appliedRules.length,
-      },
-    },
+      metadata: { ...input.metadata, appliedRules: appliedRule ? [appliedRule] : [], ruleCount: appliedRule ? 1 : 0 },
+    } });
+    return { attendance, transactions };
   });
-
-  return { attendance, transactions };
 }
 
 /**
@@ -329,14 +285,7 @@ export async function processAcademicResult(params: {
 
   for (const rule of rules) {
     if (!checkRuleConditions(rule, { grade: params.grade, ...params.metadata })) continue;
-
-    if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
-      const budgetCheck = await checkRuleBudget(rule.id, rule.teacherId, rule.points);
-      if (!budgetCheck.allowed) continue;
-    }
-
-    const tx = await prisma.transaction.create({
-      data: {
+    const tx = await createRuleTransaction(rule, {
         userId: params.userId,
         amount: rule.points,
         type: eventType,
@@ -353,18 +302,14 @@ export async function processAcademicResult(params: {
           maxGrade: params.maxGrade,
           ruleName: rule.name,
         },
-      },
     });
+    if (!tx) continue;
 
     transactions.push({
       id: tx.id,
       amount: tx.amount,
       source: tx.source,
     });
-
-    if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
-      await incrementRuleBudget(rule.id, rule.teacherId, rule.points);
-    }
 
     break; // Only most specific rule
   }
@@ -398,14 +343,7 @@ export async function processSchoolActivity(params: {
 
   for (const rule of rules) {
     if (!checkRuleConditions(rule, params.metadata || {})) continue;
-
-    if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
-      const budgetCheck = await checkRuleBudget(rule.id, rule.teacherId, rule.points);
-      if (!budgetCheck.allowed) continue;
-    }
-
-    const tx = await prisma.transaction.create({
-      data: {
+    const tx = await createRuleTransaction(rule, {
         userId: params.userId,
         amount: rule.points,
         type: params.eventType,
@@ -420,18 +358,14 @@ export async function processSchoolActivity(params: {
           activityDescription: params.description,
           ruleName: rule.name,
         },
-      },
     });
+    if (!tx) continue;
 
     transactions.push({
       id: tx.id,
       amount: tx.amount,
       source: tx.source,
     });
-
-    if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
-      await incrementRuleBudget(rule.id, rule.teacherId, rule.points);
-    }
 
     break;
   }
@@ -461,13 +395,7 @@ export async function processSeriesBonus(params: {
     const conditions = rule.conditions as Record<string, unknown> | null;
     const minStreak = (conditions?.minStreak as number) || 1;
     if (params.streakCount >= minStreak) {
-      if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
-        const budgetCheck = await checkRuleBudget(rule.id, rule.teacherId, rule.points);
-        if (!budgetCheck.allowed) continue;
-      }
-
-      const tx = await prisma.transaction.create({
-        data: {
+      const tx = await createRuleTransaction(rule, {
           userId: params.userId,
           amount: rule.points,
           type: "SERIES_BONUS",
@@ -481,18 +409,14 @@ export async function processSeriesBonus(params: {
             streakCount: params.streakCount,
             ruleName: rule.name,
           },
-        },
       });
+      if (!tx) continue;
 
       transactions.push({
         id: tx.id,
         amount: tx.amount,
         source: tx.source,
       });
-
-      if (rule.hierarchy === "TEACHER_COURSE" && rule.teacherId) {
-        await incrementRuleBudget(rule.id, rule.teacherId, rule.points);
-      }
 
       break;
     }
@@ -505,7 +429,7 @@ export async function processSeriesBonus(params: {
  * Get all active rules for a teacher (for UI)
  */
 export async function getTeacherRules(teacherId: string) {
-  return prisma.rule.findMany({
+  const rules = await prisma.rule.findMany({
     where: {
       OR: [
         { teacherId },
@@ -524,6 +448,28 @@ export async function getTeacherRules(teacherId: string) {
       { createdAt: "desc" },
     ],
   });
+  const ruleIds = rules.map((rule) => rule.id);
+  if (!teacherId || ruleIds.length === 0) return rules;
+
+  const starts = utcPeriodStarts(new Date());
+  const [daily, weekly, monthly] = await Promise.all([
+    prisma.transaction.groupBy({ by: ["ruleId"], where: { ruleId: { in: ruleIds }, validatorId: teacherId, amount: { gt: 0 }, createdAt: { gte: starts.day } }, _sum: { amount: true } }),
+    prisma.transaction.groupBy({ by: ["ruleId"], where: { ruleId: { in: ruleIds }, validatorId: teacherId, amount: { gt: 0 }, createdAt: { gte: starts.week } }, _sum: { amount: true } }),
+    prisma.transaction.groupBy({ by: ["ruleId"], where: { ruleId: { in: ruleIds }, validatorId: teacherId, amount: { gt: 0 }, createdAt: { gte: starts.month } }, _sum: { amount: true } }),
+  ]);
+  const toMap = (rows: typeof daily) => new Map(rows.filter((row) => row.ruleId).map((row) => [row.ruleId as string, row._sum.amount ?? 0]));
+  const dailyMap = toMap(daily);
+  const weeklyMap = toMap(weekly);
+  const monthlyMap = toMap(monthly);
+  return rules.map((rule) => ({
+    ...rule,
+    budgets: rule.budgets.map((budget) => ({
+      ...budget,
+      usedToday: dailyMap.get(rule.id) ?? 0,
+      usedWeek: weeklyMap.get(rule.id) ?? 0,
+      usedMonth: monthlyMap.get(rule.id) ?? 0,
+    })),
+  }));
 }
 
 /**
@@ -566,14 +512,14 @@ export async function createRule(params: {
 
     // Create budget if teacher rule and caps provided
     if (params.hierarchy === "TEACHER_COURSE" && params.teacherId &&
-        (params.dailyCap || params.weeklyCap || params.monthlyCap)) {
+        (params.dailyCap !== undefined || params.weeklyCap !== undefined || params.monthlyCap !== undefined)) {
       await tx.ruleBudget.create({
         data: {
           ruleId: rule.id,
           teacherId: params.teacherId,
-          dailyCap: params.dailyCap || 500,
-          weeklyCap: params.weeklyCap || 2000,
-          monthlyCap: params.monthlyCap || 5000,
+          dailyCap: params.dailyCap ?? 500,
+          weeklyCap: params.weeklyCap ?? 2000,
+          monthlyCap: params.monthlyCap ?? 5000,
         },
       });
     }

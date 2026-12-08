@@ -52,6 +52,10 @@ export async function PUT(
     if (hierarchy && !Object.values(RuleHierarchy).includes(hierarchy)) {
       return NextResponse.json({ error: "Invalid hierarchy" }, { status: 400 });
     }
+    const caps = [dailyCap, weeklyCap, monthlyCap];
+    if ((points !== undefined && (typeof points !== "number" || !Number.isSafeInteger(points))) || caps.some((cap) => cap !== undefined && (!Number.isSafeInteger(cap) || cap < 0 || cap > 1_000_000))) {
+      return NextResponse.json({ error: "Points must be a whole number and budget caps must be between 0 and 1,000,000" }, { status: 400 });
+    }
 
     // Teachers can only update TEACHER_COURSE rules
     const finalHierarchy = userRole === "ADMIN" ? hierarchy : "TEACHER_COURSE";

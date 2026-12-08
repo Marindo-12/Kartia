@@ -127,9 +127,9 @@ export default function TeacherRulesPage() {
       conditions: rule.conditions ? JSON.stringify(rule.conditions, null, 2) : "",
       isActive: rule.isActive,
       validUntil: "",
-      dailyCap: rule.budgets[0]?.dailyCap || 500,
-      weeklyCap: rule.budgets[0]?.weeklyCap || 2000,
-      monthlyCap: rule.budgets[0]?.monthlyCap || 5000,
+      dailyCap: rule.budgets[0]?.dailyCap ?? 500,
+      weeklyCap: rule.budgets[0]?.weeklyCap ?? 2000,
+      monthlyCap: rule.budgets[0]?.monthlyCap ?? 5000,
     });
     setShowModal(true);
   };

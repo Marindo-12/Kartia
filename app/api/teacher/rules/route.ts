@@ -62,6 +62,10 @@ export async function POST(request: Request) {
     if (!name || !eventType || !hierarchy || points === undefined) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
+    const caps = [dailyCap, weeklyCap, monthlyCap];
+    if (typeof points !== "number" || !Number.isSafeInteger(points) || caps.some((cap) => cap !== undefined && (!Number.isSafeInteger(cap) || cap < 0 || cap > 1_000_000))) {
+      return NextResponse.json({ error: "Points must be a whole number and budget caps must be between 0 and 1,000,000" }, { status: 400 });
+    }
 
     // Validate enums
     if (!Object.values(RuleHierarchy).includes(hierarchy)) {
