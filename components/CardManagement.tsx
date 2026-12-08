@@ -154,7 +154,9 @@ export function CardManagement({ cards, users }: CardManagementProps) {
                     </button>}
                     <button
                       onClick={() => handleDelete(card.id)}
-                      className="px-2 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded"
+                      disabled={!card.blocked}
+                      title={card.blocked ? "Delete this blocked card record" : "Block the card before deleting its record"}
+                      className="px-2 py-1 text-xs bg-red-100 text-red-700 hover:bg-red-200 rounded disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Delete
                     </button>
