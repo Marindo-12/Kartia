@@ -33,6 +33,9 @@ export default async function DashboardPage() {
   if (!user) {
     redirect("/login");
   }
+  const demoStudents = process.env.NODE_ENV === "development" && ["TEACHER", "ADMIN"].includes(user.role)
+    ? await prisma.user.findMany({ where: { role: "STUDENT" }, select: { id: true, name: true }, orderBy: { name: "asc" } })
+    : [];
   const adultCutoff = new Date();
   adultCutoff.setFullYear(adultCutoff.getFullYear() - 18);
   const needsParentApproval = !user.birthDate || user.birthDate > adultCutoff;
@@ -113,7 +116,7 @@ export default async function DashboardPage() {
             <TransactionTable transactions={user.txs} />
           </div>
           <div>
-            <SimulateScanButton userId={user.id} />
+            {demoStudents.length > 0 && <SimulateScanButton students={demoStudents} />}
             {user.cards.length > 0 && (
               <div className="mt-6 p-4 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700">
                 <h3 className="font-semibold text-zinc-900 dark:text-white mb-3">Your Cards</h3>

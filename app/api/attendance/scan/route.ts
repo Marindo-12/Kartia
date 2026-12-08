@@ -1,6 +1,8 @@
 import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { processAttendance } from "@/lib/ruleEngine";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 
 export async function POST(request: Request) {
   const session = await auth();
@@ -18,21 +20,22 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { cardUid, sessionId, courseId, courseName, status, metadata } = body;
 
-    if (!cardUid || !sessionId || !status) {
+    if (typeof cardUid !== "string" || !cardUid.trim() || cardUid.length > 200 || typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 120 || typeof status !== "string") {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+    if ((courseId !== undefined && (typeof courseId !== "string" || courseId.length > 120)) || (courseName !== undefined && (typeof courseName !== "string" || courseName.length > 200)) || (metadata !== undefined && (!metadata || typeof metadata !== "object" || Array.isArray(metadata)))) {
+      return NextResponse.json({ error: "Course information or scan metadata is invalid" }, { status: 400 });
     }
 
     // Validate status
-    const validStatuses = ["PRESENT", "LATE_5_10", "LATE_11_20", "LATE_21_30", "ABSENT", "JUSTIFIED"];
-    if (!validStatuses.includes(status)) {
-      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
-    }
+    const validStatuses = ["PRESENT", "LATE_5_10", "LATE_11_20", "LATE_21_30", "ABSENT", "JUSTIFIED"] as const;
+    const attendanceStatus = validStatuses.find((value) => value === status);
+    if (!attendanceStatus) return NextResponse.json({ error: "Invalid status" }, { status: 400 });
 
     // Find card and user
-    const { prisma } = await import("@/lib/prisma");
     const card = await prisma.card.findUnique({
-      where: { uid: cardUid },
-      include: { user: true },
+      where: { uid: cardUid.trim() },
+      include: { user: { select: { id: true, name: true, role: true } } },
     });
 
     if (!card) {
@@ -42,14 +45,17 @@ export async function POST(request: Request) {
     if (card.blocked) {
       return NextResponse.json({ error: "Card is blocked" }, { status: 400 });
     }
+    if (card.user.role !== "STUDENT") {
+      return NextResponse.json({ error: "Attendance can only be recorded for student cards" }, { status: 400 });
+    }
 
     // Process attendance through rule engine
     const result = await processAttendance({
       userId: card.userId,
-      sessionId,
-      courseId,
-      courseName,
-      status,
+      sessionId: sessionId.trim(),
+      courseId: typeof courseId === "string" && courseId.trim() ? courseId.trim() : undefined,
+      courseName: typeof courseName === "string" && courseName.trim() ? courseName.trim() : undefined,
+      status: attendanceStatus,
       scannedAt: new Date(),
       validatedById: (session.user as any).id,
       metadata,
@@ -62,6 +68,9 @@ export async function POST(request: Request) {
       studentName: card.user.name,
     });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return NextResponse.json({ error: "Attendance has already been recorded for this student and session" }, { status: 409 });
+    }
     console.error("Attendance scan error:", error);
     return NextResponse.json({ error: "Failed to process attendance" }, { status: 500 });
   }

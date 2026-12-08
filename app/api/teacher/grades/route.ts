@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { processAcademicResult } from "@/lib/ruleEngine";
 
@@ -18,18 +19,21 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { userId, courseId, courseName, grade, maxGrade, metadata } = body;
 
-    if (!userId || !courseId || !courseName || grade === undefined || maxGrade === undefined) {
+    if (typeof userId !== "string" || !userId || typeof courseId !== "string" || !courseId.trim() || typeof courseName !== "string" || !courseName.trim() || typeof grade !== "number" || typeof maxGrade !== "number") {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
 
-    if (grade < 0 || grade > maxGrade) {
+    if (!Number.isFinite(grade) || !Number.isFinite(maxGrade) || maxGrade <= 0 || grade < 0 || grade > maxGrade || courseId.length > 120 || courseName.trim().length > 200 || (metadata !== undefined && (!metadata || typeof metadata !== "object" || Array.isArray(metadata)))) {
       return NextResponse.json({ error: "Invalid grade" }, { status: 400 });
     }
 
+    const student = await prisma.user.findFirst({ where: { id: userId, role: "STUDENT" }, select: { id: true } });
+    if (!student) return NextResponse.json({ error: "Student not found" }, { status: 404 });
+
     const result = await processAcademicResult({
       userId,
-      courseId,
-      courseName,
+      courseId: courseId.trim(),
+      courseName: courseName.trim(),
       grade,
       maxGrade,
       teacherId: (session.user as any).id,
