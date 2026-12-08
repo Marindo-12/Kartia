@@ -65,6 +65,11 @@ export default async function DashboardPage() {
               {user.role === "STUDENT" ? "Explore challenges" : "Manage company events"}
             </a>
           )}
+          {(["STUDENT", "COMPANY", "ADMIN"].includes(user.role)) && (
+            <a href="/jobs" className="ml-2 mt-4 inline-flex rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">
+              {user.role === "STUDENT" ? "Explore jobs" : "Manage job listings"}
+            </a>
+          )}
           {user.role === "PARENT" && (
             <a href="/parent" className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
               Manage child controls

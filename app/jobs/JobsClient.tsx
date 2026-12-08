@@ -1,0 +1,88 @@
+"use client";
+
+import { FormEvent, useState } from "react";
+
+type JobOffer = {
+  id: string; companyId: string; title: string; description: string; type: string;
+  location: string | null; remote: boolean; salaryMin: number | null; salaryMax: number | null;
+  requirements: string | null; isActive: boolean;
+  company: { id: string; name: string; website: string | null; contactEmail: string | null; logoUrl: string | null };
+};
+type Company = { id: string; name: string };
+const types = ["INTERNSHIP", "FULL_TIME", "PART_TIME", "APPRENTICESHIP"];
+const labels: Record<string, string> = { INTERNSHIP: "Internship", FULL_TIME: "Full time", PART_TIME: "Part time", APPRENTICESHIP: "Apprenticeship" };
+
+export function JobsClient({ initialOffers, companies, role }: { initialOffers: JobOffer[]; companies: Company[]; role: string }) {
+  const [offers, setOffers] = useState(initialOffers);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const canManage = role === "COMPANY" || role === "ADMIN";
+
+  async function request(url: string, method: string, body?: unknown) {
+    const response = await fetch(url, { method, headers: { "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Request failed");
+    return data;
+  }
+
+  async function createOffer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setMessage("");
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const optionalSalary = (name: string) => form.get(name) ? Number(form.get(name)) : null;
+    try {
+      const data = await request("/api/company/jobs", "POST", {
+        companyId: form.get("companyId"), title: form.get("title"), description: form.get("description"),
+        type: form.get("type"), location: form.get("location"), remote: form.get("remote") === "on",
+        salaryMin: optionalSalary("salaryMin"), salaryMax: optionalSalary("salaryMax"), requirements: form.get("requirements"),
+      });
+      const company = companies.find((item) => item.id === data.offer.companyId);
+      if (company) setOffers((current) => [{ ...data.offer, company: { ...company, website: null, contactEmail: null, logoUrl: null } }, ...current]);
+      formElement.reset();
+      setMessage("Job offer published.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not create job offer"); }
+    finally { setBusy(false); }
+  }
+
+  async function setActive(offer: JobOffer, isActive: boolean) {
+    setBusy(true); setMessage("");
+    try {
+      const data = await request(`/api/company/jobs/${offer.id}`, "PATCH", { isActive });
+      setOffers((current) => current.map((item) => item.id === offer.id ? { ...item, ...data.offer } : item));
+      setMessage(isActive ? "Job offer reactivated." : "Job offer closed.");
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not update job offer"); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <main className="mx-auto w-full max-w-6xl px-4 py-8">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+        <div><p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Kartia careers</p><h1 className="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">Internships & jobs</h1><p className="mt-2 text-zinc-500 dark:text-zinc-400">Opportunities shared by Kartia company partners.</p></div>
+        <div className="flex gap-3"><a href="/events" className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Challenges</a><a href="/dashboard" className="rounded-lg border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-600">Dashboard</a></div>
+      </div>
+
+      {message && <p role="status" className="mb-5 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">{message}</p>}
+
+      {canManage && companies.length > 0 && <section className="mb-8 rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">
+        <h2 className="text-lg font-semibold">Post a job</h2><p className="mb-5 mt-1 text-sm text-zinc-500">Published listings are visible to signed-in students.</p>
+        <form onSubmit={createOffer} className="grid gap-4 md:grid-cols-2">
+          <label className="text-sm">Company<select name="companyId" required className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900">{companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}</select></label>
+          <label className="text-sm">Title<input name="title" required maxLength={140} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
+          <label className="text-sm">Type<select name="type" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900">{types.map((type) => <option key={type} value={type}>{labels[type]}</option>)}</select></label>
+          <label className="text-sm">Location<input name="location" maxLength={200} placeholder="Casablanca or remote" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
+          <label className="flex items-center gap-2 text-sm"><input name="remote" type="checkbox" /> Remote eligible</label>
+          <div className="grid grid-cols-2 gap-3"><label className="text-sm">Minimum salary (MAD)<input name="salaryMin" type="number" min="0" step="1" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label><label className="text-sm">Maximum salary (MAD)<input name="salaryMax" type="number" min="0" step="1" className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label></div>
+          <label className="text-sm md:col-span-2">Description<textarea name="description" required maxLength={5000} rows={3} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
+          <label className="text-sm md:col-span-2">Requirements<textarea name="requirements" maxLength={4000} rows={2} className="mt-1 w-full rounded-lg border border-zinc-300 bg-white p-2.5 dark:border-zinc-600 dark:bg-zinc-900" /></label>
+          <div className="md:col-span-2"><button disabled={busy} className="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white disabled:opacity-50">Publish listing</button></div>
+        </form>
+      </section>}
+
+      <section className="space-y-4">{offers.length === 0 ? <div className="rounded-2xl border border-dashed border-zinc-300 py-16 text-center text-zinc-500 dark:border-zinc-700">No active job listings right now.</div> : offers.map((offer) => <article key={offer.id} className="rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-800">
+        <div className="flex flex-wrap items-start justify-between gap-4"><div className="max-w-3xl"><div className="flex flex-wrap gap-2"><span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200">{labels[offer.type] ?? offer.type}</span>{!offer.isActive && <span className="rounded-full bg-zinc-100 px-2.5 py-1 text-xs text-zinc-600 dark:bg-zinc-700">Closed</span>}</div><h2 className="mt-2 text-xl font-bold">{offer.title}</h2><p className="mt-1 text-sm text-zinc-500">{offer.company.name} · {offer.remote ? "Remote eligible" : offer.location || "Location not specified"}</p><p className="mt-3 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{offer.description}</p>{offer.requirements && <p className="mt-3 text-sm"><span className="font-semibold">Requirements: </span>{offer.requirements}</p>}<p className="mt-3 text-sm text-zinc-500">{offer.salaryMin !== null || offer.salaryMax !== null ? `${offer.salaryMin?.toLocaleString() ?? "—"} – ${offer.salaryMax?.toLocaleString() ?? "—"} MAD` : "Salary not listed"}</p></div>
+          <div className="flex flex-col gap-2">{role === "STUDENT" && offer.company.contactEmail && <a href={`mailto:${offer.company.contactEmail}?subject=${encodeURIComponent(`Application: ${offer.title}`)}`} className="rounded-lg bg-indigo-600 px-4 py-2 text-center text-sm font-semibold text-white">Contact employer</a>}{role === "STUDENT" && !offer.company.contactEmail && offer.company.website && <a href={offer.company.website} target="_blank" rel="noreferrer" className="rounded-lg bg-indigo-600 px-4 py-2 text-center text-sm font-semibold text-white">Company website</a>}{canManage && <button disabled={busy} onClick={() => setActive(offer, !offer.isActive)} className="rounded-lg border border-zinc-300 px-4 py-2 text-sm disabled:opacity-50 dark:border-zinc-600">{offer.isActive ? "Close listing" : "Reactivate"}</button>}{role === "STUDENT" && !offer.company.contactEmail && !offer.company.website && <span className="text-sm text-zinc-500">Contact details unavailable</span>}</div>
+        </div>
+      </article>)}</section>
+    </main>
+  );
+}

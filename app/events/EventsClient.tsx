@@ -113,7 +113,7 @@ export function EventsClient({ initialEvents, companies, role }: { initialEvents
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <div><p className="text-sm font-semibold uppercase tracking-wide text-indigo-600">Kartia challenges</p><h1 className="mt-1 text-3xl font-bold text-zinc-900 dark:text-white">Events & challenges</h1><p className="mt-2 text-zinc-500 dark:text-zinc-400">Join company events, share your work, and earn verified rewards.</p></div>
-        <a className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-200" href="/dashboard">Dashboard</a>
+        <div className="flex gap-2"><a className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-200" href="/jobs">Jobs</a><a className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 dark:text-zinc-200" href="/dashboard">Dashboard</a></div>
       </div>
 
       {notice && <div role="status" className="mb-5 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-200">{notice}</div>}
