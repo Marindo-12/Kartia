@@ -8,6 +8,7 @@ import { ProductManagement } from "@/components/ProductManagement";
 import { MerchantManagement } from "@/components/MerchantManagement";
 import { ReplacementRequestsManagement } from "@/components/ReplacementRequestsManagement";
 import { AuditLogsManagement } from "@/components/AuditLogsManagement";
+import { TeamManagement } from "@/components/TeamManagement";
 
 export const dynamic = "force-dynamic";
 
@@ -89,6 +90,10 @@ export default async function AdminPage() {
 
         <div className="mt-8">
           <AuditLogsManagement />
+        </div>
+
+        <div className="mt-8">
+          <TeamManagement />
         </div>
 
         <MerchantManagement />
