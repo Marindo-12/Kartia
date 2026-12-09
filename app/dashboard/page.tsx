@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { TransactionTable } from "@/components/TransactionTable";
 import { BalanceCard } from "@/components/BalanceCard";
 import { SimulateScanButton } from "@/components/SimulateScanButton";
+import { StreakCard } from "@/components/StreakCard";
 import { getUserBalance } from "@/lib/meritScore";
 import { CompanyProfileConsent } from "@/components/CompanyProfileConsent";
 import { CardBlockButton } from "@/components/CardBlockButton";
@@ -19,7 +20,7 @@ export default async function DashboardPage() {
 
   const userId = (session.user as any).id;
 
-  const [user, balanceData, pendingRequests, allRequests] = await Promise.all([
+  const [user, balanceData, pendingRequests, allRequests, streak] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       include: {
@@ -44,6 +45,12 @@ export default async function DashboardPage() {
       },
       orderBy: { createdAt: "desc" },
     }),
+    prisma.streak.findUnique({ where: { userId } }).then(s => s ? {
+      currentStreak: s.currentStreak,
+      longestStreak: s.longestStreak,
+      lastActivityDate: s.lastActivityDate?.toISOString() ?? null,
+      streakType: s.streakType,
+    } : null),
   ]);
 
   if (!user) {
@@ -138,6 +145,7 @@ export default async function DashboardPage() {
           </div>
           <div>
             {demoStudents.length > 0 && <SimulateScanButton students={demoStudents} />}
+            {streak && <StreakCard streak={streak} />}
             {user.cards.length > 0 && (
               <div className="mt-6 p-4 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700">
                 <h3 className="font-semibold text-zinc-900 dark:text-white mb-3">Your Cards</h3>
