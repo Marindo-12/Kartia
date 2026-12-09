@@ -8,6 +8,7 @@ import { getUserBalance } from "@/lib/meritScore";
 import { CompanyProfileConsent } from "@/components/CompanyProfileConsent";
 import { CardBlockButton } from "@/components/CardBlockButton";
 import { CardReplacementRequestButton } from "@/components/CardReplacementRequestButton";
+import { ReplacementRequestHistory } from "@/components/ReplacementRequestHistory";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -18,7 +19,7 @@ export default async function DashboardPage() {
 
   const userId = (session.user as any).id;
 
-  const [user, balanceData, replacementRequests] = await Promise.all([
+  const [user, balanceData, pendingRequests, allRequests] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       include: {
@@ -34,6 +35,14 @@ export default async function DashboardPage() {
     prisma.cardReplacementRequest.findMany({
       where: { requestedById: userId, status: "PENDING" },
       select: { cardId: true },
+    }),
+    prisma.cardReplacementRequest.findMany({
+      where: { requestedById: userId },
+      include: {
+        card: { select: { id: true, uid: true } },
+        replacementCard: { select: { id: true, uid: true } },
+      },
+      orderBy: { createdAt: "desc" },
     }),
   ]);
 
@@ -134,7 +143,7 @@ export default async function DashboardPage() {
                 <h3 className="font-semibold text-zinc-900 dark:text-white mb-3">Your Cards</h3>
                 <ul className="space-y-2">
                   {user.cards.map((card) => {
-                    const hasPendingRequest = replacementRequests.some((r) => r.cardId === card.id);
+                    const hasPendingRequest = pendingRequests.some((r) => r.cardId === card.id);
                     return (
                       <li key={card.id} className="flex items-center justify-between text-sm">
                         <span className="font-mono text-zinc-600 dark:text-zinc-400">{card.uid}</span>
@@ -158,6 +167,16 @@ export default async function DashboardPage() {
                   })}
                 </ul>
               </div>
+            )}
+            {user.role === "STUDENT" && allRequests.length > 0 && (
+              <ReplacementRequestHistory
+                requests={allRequests.map((r) => ({
+                  ...r,
+                  status: r.status as "PENDING" | "APPROVED" | "REJECTED",
+                  createdAt: r.createdAt.toISOString(),
+                  reviewedAt: r.reviewedAt?.toISOString() ?? null,
+                }))}
+              />
             )}
           </div>
         </div>

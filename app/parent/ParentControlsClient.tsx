@@ -3,15 +3,17 @@
 import { FormEvent, useState } from "react";
 import { CardBlockButton } from "@/components/CardBlockButton";
 import { CardReplacementRequestButton } from "@/components/CardReplacementRequestButton";
+import { ReplacementRequestHistory } from "@/components/ReplacementRequestHistory";
 
 type Child = { id: string; name: string; schoolLevel: string | null; points: number; spentToday: number; spentThisMonth: number; parentCompanyProfileConsent: boolean; cards: Array<{ id: string; blocked: boolean; hasPendingRequest?: boolean }> };
 type Controls = { spendLimitDaily: number | null; spendLimitMonthly: number | null; blockedCategories: string[]; notifications: boolean };
 type AbsenceAlert = { id: string; childName: string; status: string; courseName: string | null; createdAt: string };
+type ReplacementRequest = { id: string; status: "PENDING" | "APPROVED" | "REJECTED"; reason: string | null; reviewNote: string | null; createdAt: string; reviewedAt: string | null; card: { id: string; uid: string; userId: string; user: { name: string } }; replacementCard: { id: string; uid: string } | null };
 const categories = [
   ["BOOKS", "Books"], ["CREATIONS", "Creations"], ["SERVICES", "Services"], ["TICKETS", "Tickets"], ["OTHER", "Other"],
 ];
 
-export function ParentControlsClient({ children, initialControls, absenceAlerts }: { children: Child[]; initialControls: Controls; absenceAlerts: AbsenceAlert[] }) {
+export function ParentControlsClient({ children, initialControls, absenceAlerts, replacementRequests }: { children: Child[]; initialControls: Controls; absenceAlerts: AbsenceAlert[]; replacementRequests: ReplacementRequest[] }) {
   const [daily, setDaily] = useState(initialControls.spendLimitDaily?.toString() ?? "");
   const [monthly, setMonthly] = useState(initialControls.spendLimitMonthly?.toString() ?? "");
   const [blocked, setBlocked] = useState(initialControls.blockedCategories);
@@ -85,6 +87,12 @@ export function ParentControlsClient({ children, initialControls, absenceAlerts 
           <label className="mt-5 flex items-start gap-3 text-sm"><input type="checkbox" checked={notifications} onChange={(event) => setNotifications(event.target.checked)} className="mt-0.5" /><span><span className="font-medium">Show in-app absence alerts</span><span className="mt-0.5 block text-zinc-500">Alerts appear on this page when an absence is recorded. This does not send email or SMS.</span></span></label>
           <div className="mt-6 flex flex-wrap items-center gap-3"><button disabled={busy || children.length === 0} className="rounded-lg bg-indigo-600 px-5 py-2.5 font-semibold text-white disabled:opacity-50">{busy ? "Saving…" : "Save controls"}</button>{message && <p role="status" className="text-sm text-zinc-600 dark:text-zinc-300">{message}</p>}</div>
         </form>
+
+        {replacementRequests.length > 0 && (
+          <div className="mt-6">
+            <ReplacementRequestHistory requests={replacementRequests} />
+          </div>
+        )}
       </>}
     </main>
   );

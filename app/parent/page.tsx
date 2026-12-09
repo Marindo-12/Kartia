@@ -13,12 +13,20 @@ export default async function ParentPage() {
   const actor = session.user as { id: string; role?: string };
   if (actor.role !== "PARENT") redirect("/dashboard");
 
-  const [children, profile, replacementRequests] = await Promise.all([
+  const [children, profile, pendingRequests, allRequests] = await Promise.all([
     prisma.user.findMany({ where: { parentId: actor.id, role: "STUDENT" }, select: { id: true, name: true, schoolLevel: true, parentCompanyProfileConsent: true, cards: { select: { id: true, blocked: true } } }, orderBy: { name: "asc" } }),
     prisma.parentProfile.findUnique({ where: { userId: actor.id }, select: { spendLimitDaily: true, spendLimitMonthly: true, blockedCategories: true, notifications: true } }),
     prisma.cardReplacementRequest.findMany({
       where: { requestedById: actor.id, status: "PENDING" },
       select: { cardId: true },
+    }),
+    prisma.cardReplacementRequest.findMany({
+      where: { requestedById: actor.id },
+      include: {
+        card: { select: { id: true, uid: true, userId: true, user: { select: { name: true } } } },
+        replacementCard: { select: { id: true, uid: true } },
+      },
+      orderBy: { createdAt: "desc" },
     }),
   ]);
   const childIds = children.map((child) => child.id);
@@ -36,7 +44,7 @@ export default async function ParentPage() {
     spentToday: Math.abs(dailyMap.get(child.id) ?? 0), spentThisMonth: Math.abs(monthlyMap.get(child.id) ?? 0),
     cards: child.cards.map(card => ({
       ...card,
-      hasPendingRequest: replacementRequests.some(r => r.cardId === card.id),
+      hasPendingRequest: pendingRequests.some(r => r.cardId === card.id),
     })),
   }));
 
@@ -52,5 +60,11 @@ export default async function ParentPage() {
     children={visibleChildren}
     absenceAlerts={visibleAlerts}
     initialControls={profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [], notifications: true }}
+    replacementRequests={allRequests.map((r) => ({
+      ...r,
+      status: r.status as "PENDING" | "APPROVED" | "REJECTED",
+      createdAt: r.createdAt.toISOString(),
+      reviewedAt: r.reviewedAt?.toISOString() ?? null,
+    }))}
   />;
 }
