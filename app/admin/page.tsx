@@ -6,6 +6,7 @@ import { UserTable } from "@/components/UserTable";
 import { CardManagement } from "@/components/CardManagement";
 import { ProductManagement } from "@/components/ProductManagement";
 import { MerchantManagement } from "@/components/MerchantManagement";
+import { ReplacementRequestsManagement } from "@/components/ReplacementRequestsManagement";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ export default async function AdminPage() {
     redirect("/dashboard");
   }
 
-  const [users, cards, products, txCount] = await Promise.all([
+  const [users, cards, products, txCount, replacementRequests] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: "desc" },
       include: { cards: true, _count: { select: { txs: true } } },
@@ -30,6 +31,21 @@ export default async function AdminPage() {
       orderBy: { createdAt: "desc" },
     }),
     prisma.transaction.count(),
+    prisma.cardReplacementRequest.findMany({
+      include: {
+        card: { include: { user: { select: { id: true, name: true, email: true } } } },
+        requestedBy: { select: { id: true, name: true, email: true, role: true } },
+        reviewedBy: { select: { id: true, name: true } },
+        replacementCard: { select: { id: true, uid: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }).then((requests) =>
+      requests.map((r) => ({
+        ...r,
+        status: r.status as "PENDING" | "APPROVED" | "REJECTED",
+        createdAt: r.createdAt.toISOString(),
+      }))
+    ),
   ]);
 
   return (
@@ -64,6 +80,10 @@ export default async function AdminPage() {
 
         <div className="mt-8">
           <ProductManagement products={products} users={users} />
+        </div>
+
+        <div className="mt-8">
+          <ReplacementRequestsManagement requests={replacementRequests} />
         </div>
 
         <MerchantManagement />

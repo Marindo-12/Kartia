@@ -7,6 +7,7 @@ import { SimulateScanButton } from "@/components/SimulateScanButton";
 import { getUserBalance } from "@/lib/meritScore";
 import { CompanyProfileConsent } from "@/components/CompanyProfileConsent";
 import { CardBlockButton } from "@/components/CardBlockButton";
+import { CardReplacementRequestButton } from "@/components/CardReplacementRequestButton";
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -17,7 +18,7 @@ export default async function DashboardPage() {
 
   const userId = (session.user as any).id;
 
-  const [user, balanceData] = await Promise.all([
+  const [user, balanceData, replacementRequests] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
       include: {
@@ -30,6 +31,10 @@ export default async function DashboardPage() {
       },
     }),
     getUserBalance(userId),
+    prisma.cardReplacementRequest.findMany({
+      where: { requestedById: userId, status: "PENDING" },
+      select: { cardId: true },
+    }),
   ]);
 
   if (!user) {
@@ -128,21 +133,29 @@ export default async function DashboardPage() {
               <div className="mt-6 p-4 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700">
                 <h3 className="font-semibold text-zinc-900 dark:text-white mb-3">Your Cards</h3>
                 <ul className="space-y-2">
-                  {user.cards.map((card) => (
-                    <li key={card.id} className="flex items-center justify-between text-sm">
-                      <span className="font-mono text-zinc-600 dark:text-zinc-400">{card.uid}</span>
-                      <span
-                        className={`px-2 py-1 rounded-full text-xs ${
-                          card.blocked
-                            ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
-                            : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
-                        }`}
-                      >
-                        {card.blocked ? "Blocked" : "Active"}
-                      </span>
-                      {user.role === "STUDENT" && <CardBlockButton cardId={card.id} blocked={card.blocked} />}
-                    </li>
-                  ))}
+                  {user.cards.map((card) => {
+                    const hasPendingRequest = replacementRequests.some((r) => r.cardId === card.id);
+                    return (
+                      <li key={card.id} className="flex items-center justify-between text-sm">
+                        <span className="font-mono text-zinc-600 dark:text-zinc-400">{card.uid}</span>
+                        <span
+                          className={`px-2 py-1 rounded-full text-xs ${
+                            card.blocked
+                              ? "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400"
+                              : "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400"
+                          }`}
+                        >
+                          {card.blocked ? "Blocked" : "Active"}
+                        </span>
+                        {user.role === "STUDENT" && (
+                          <div className="flex items-center gap-2">
+                            <CardBlockButton cardId={card.id} blocked={card.blocked} />
+                            <CardReplacementRequestButton cardId={card.id} blocked={card.blocked} hasPendingRequest={hasPendingRequest} />
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             )}

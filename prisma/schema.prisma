@@ -67,6 +67,8 @@ model User {
   parent                  User?    @relation("ParentChild", fields: [parentId], references: [id], map: "User_parent_fkey")
   children                User[]   @relation("ParentChild")
   cards                   Card[]   @relation("UserCards")
+  requestedCardReplacements CardReplacementRequest[] @relation("CardReplacementRequestsByRequester")
+  reviewedCardReplacements CardReplacementRequest[] @relation("ReviewedCardReplacements")
   txs                     Transaction[] @relation("UserTransactions")
   validatedTransactions   Transaction[] @relation("ValidatedTransactions")
   products                Product[]     @relation("ProductSeller")
@@ -106,8 +108,32 @@ model Card {
   user      User     @relation("UserCards", fields: [userId], references: [id])
   blocked   Boolean  @default(false)
   design    String   @default("b")
+  replacementRequests CardReplacementRequest[] @relation("CardReplacementTargets")
+  replacementForRequest CardReplacementRequest? @relation("ReplacementIssuedCard")
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
+}
+
+model CardReplacementRequest {
+  id                String   @id @default(cuid())
+  cardId            String
+  card              Card     @relation("CardReplacementTargets", fields: [cardId], references: [id], onDelete: Cascade)
+  requestedById     String
+  requestedBy       User     @relation("CardReplacementRequestsByRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  reason            String?
+  status            String   @default("PENDING") // PENDING, APPROVED, REJECTED
+  reviewedById      String?
+  reviewedBy        User?    @relation("ReviewedCardReplacements", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt        DateTime?
+  reviewNote        String?
+  replacementCardId String?  @unique
+  replacementCard   Card?    @relation("ReplacementIssuedCard", fields: [replacementCardId], references: [id], onDelete: SetNull)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([cardId, status])
+  @@index([requestedById])
+  @@index([status, createdAt])
 }
 
 model Transaction {
