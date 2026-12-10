@@ -4,6 +4,20 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
 
+interface AuthUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
   providers: [
@@ -40,7 +54,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           email: user.email,
           role: user.role,
-        };
+        } as AuthUser;
       },
     }),
   ],
@@ -51,14 +65,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        token.role = (user as any).role;
+        token.role = (user as AuthUser).role;
       }
       return token;
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as any).id = token.id;
-        (session.user as any).role = token.role;
+        session.user.id = token.id as string;
+        (session.user as unknown as SessionUser).role = token.role as string;
       }
       return session;
     },

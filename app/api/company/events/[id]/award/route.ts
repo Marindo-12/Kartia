@@ -4,6 +4,13 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { validatePrizePool } from "@/lib/companyPrizePool";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 function rankKey(rank: number) {
   if (rank === 1) return "1st";
   if (rank === 2) return "2nd";
@@ -14,7 +21,7 @@ function rankKey(rank: number) {
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (actor.role !== "COMPANY" && actor.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const { id } = await params;
 

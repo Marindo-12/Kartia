@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 const scannerRoles = ["TEACHER", "VENDOR", "ADMIN"];
 function roleAllowed(userRole: string, requiredRole: string | null) {
   if (!requiredRole || userRole === "ADMIN" || userRole === requiredRole) return true;
@@ -11,7 +18,7 @@ function roleAllowed(userRole: string, requiredRole: string | null) {
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (!scannerRoles.includes(actor.role ?? "")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   try {

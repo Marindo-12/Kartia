@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function POST(request: Request) {
   const session = await auth();
 
@@ -9,7 +16,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
 
   try {
     const body = await request.json();

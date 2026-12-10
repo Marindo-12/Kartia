@@ -3,10 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (actor.role !== "STUDENT") return NextResponse.json({ error: "Only students can contest point transactions" }, { status: 403 });
 
   try {

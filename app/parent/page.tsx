@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { ParentControlsClient } from "./ParentControlsClient";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 const spendingSources = ["STORE_PURCHASE", "VENDOR_PAYMENT"] as const;
 function startOfUtcDay() { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())); }
 function startOfUtcMonth() { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)); }
@@ -10,7 +17,7 @@ function startOfUtcMonth() { const now = new Date(); return new Date(Date.UTC(no
 export default async function ParentPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (actor.role !== "PARENT") redirect("/dashboard");
 
   const [children, profile, pendingRequests, allRequests] = await Promise.all([
@@ -30,7 +37,7 @@ export default async function ParentPage() {
     }),
   ]);
   const childIds = children.map((child) => child.id);
-  const absenceWindow = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+  const absenceWindow = new Date(new Date().getTime() - 14 * 24 * 60 * 60 * 1000);
   const [balances, dailySpending, monthlySpending, attendanceAlerts] = childIds.length ? await Promise.all([
     prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, OR: [{ isContested: false }, { isContested: true, amount: { lt: 0 } }] }, _sum: { amount: true } }),
     prisma.transaction.groupBy({ by: ["userId"], where: { userId: { in: childIds }, source: { in: [...spendingSources] }, amount: { lt: 0 }, createdAt: { gte: startOfUtcDay() } }, _sum: { amount: true } }),
@@ -57,7 +64,7 @@ export default async function ParentPage() {
   }));
 
   return <ParentControlsClient
-    children={visibleChildren}
+    childAccounts={visibleChildren}
     absenceAlerts={visibleAlerts}
     initialControls={profile ?? { spendLimitDaily: null, spendLimitMonthly: null, blockedCategories: [], notifications: true }}
     replacementRequests={allRequests.map((r) => ({

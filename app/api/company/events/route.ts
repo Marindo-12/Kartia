@@ -5,13 +5,20 @@ import { validatePrizePool } from "@/lib/companyPrizePool";
 import { getStudentEventAudienceTargets } from "@/lib/eventAudience";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 const eventTypes = ["HACKATHON", "CHALLENGE", "QUIZ", "PROJECT_CONTEST", "WORKSHOP"];
 const audiences = ["ALL", "UNIVERSITY", "HIGH_SCHOOL"];
 
 export async function GET() {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (!["STUDENT", "COMPANY", "ADMIN"].includes(actor.role ?? "")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   try {
@@ -49,7 +56,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (actor.role !== "COMPANY" && actor.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
   try {

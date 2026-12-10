@@ -3,10 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { validatePrizePool } from "@/lib/companyPrizePool";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   const { id } = await params;
   if (actor.role !== "COMPANY" && actor.role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 

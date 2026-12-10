@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -12,7 +19,7 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
 
   if (userRole !== "ADMIN" && userRole !== "TEACHER") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -61,8 +68,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userId = (session.user as any).id;
-  const userRole = (session.user as any).role;
+  const userId = (session.user as SessionUser).id;
+  const userRole = (session.user as SessionUser).role;
 
   if (userRole !== "ADMIN" && userRole !== "TEACHER") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

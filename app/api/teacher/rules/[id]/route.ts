@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { RuleHierarchy, RuleEventType } from "@prisma/client";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -13,7 +20,7 @@ export async function PUT(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
   if (userRole !== "TEACHER" && userRole !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -41,7 +48,7 @@ export async function PUT(
       return NextResponse.json({ error: "Rule not found" }, { status: 404 });
     }
 
-    if (userRole !== "ADMIN" && existingRule.teacherId !== (session.user as any).id) {
+    if (userRole !== "ADMIN" && existingRule.teacherId !== (session.user as SessionUser).id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -110,7 +117,7 @@ export async function DELETE(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
   if (userRole !== "TEACHER" && userRole !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -123,7 +130,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Rule not found" }, { status: 404 });
     }
 
-    if (userRole !== "ADMIN" && existingRule.teacherId !== (session.user as any).id) {
+    if (userRole !== "ADMIN" && existingRule.teacherId !== (session.user as SessionUser).id) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

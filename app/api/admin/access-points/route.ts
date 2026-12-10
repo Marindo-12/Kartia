@@ -3,12 +3,19 @@ import { prisma } from "@/lib/prisma";
 import { Role } from "@prisma/client";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 const accessTypes = ["DOOR", "LIBRARY", "PRINTER", "SPORTS", "DORMITORY", "CAFETERIA", "BUS"];
 
 export async function GET() {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if ((session.user as { role?: string }).role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if ((session.user as SessionUser).role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     const accessPoints = await prisma.accessPoint.findMany({ orderBy: { name: "asc" }, include: { _count: { select: { accessLogs: true } } } });
     return NextResponse.json({ accessPoints });
@@ -20,7 +27,7 @@ export async function GET() {
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if ((session.user as { role?: string }).role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if ((session.user as SessionUser).role !== "ADMIN") return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   try {
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
@@ -34,7 +41,7 @@ export async function POST(request: Request) {
     if (requiredRole !== null && !Object.values(Role).includes(requiredRole)) {
       return NextResponse.json({ error: "Choose a valid required role" }, { status: 400 });
     }
-    const actor = session.user as { id: string };
+    const actor = session.user as SessionUser;
     const accessPoint = await prisma.$transaction(async (tx) => {
       const created = await tx.accessPoint.create({
         data: { name, type: body.type, location: location || null, readerId: readerId || null, requiredRole, metadata: { source: "admin" } },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Transaction } from "@prisma/client";
 
 type TransactionRow = Transaction & { contestation: { id: string; status: string; reason: string; reviewNote: string | null } | null };
@@ -8,7 +8,6 @@ type TransactionRow = Transaction & { contestation: { id: string; status: string
 interface TransactionTableProps {
   transactions: TransactionRow[];
   canContest: boolean;
-  now: number;
 }
 
 const typeColors: Record<string, string> = {
@@ -23,8 +22,14 @@ const typeColors: Record<string, string> = {
   CERTIFICATE: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-400",
 };
 
-export function TransactionTable({ transactions, canContest, now }: TransactionTableProps) {
+export function TransactionTable({ transactions, canContest }: TransactionTableProps) {
   const [submitting, setSubmitting] = useState<string | null>(null);
+  const [now, setNow] = useState<number>(Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 60 * 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   async function contest(transaction: TransactionRow) {
     const reason = window.prompt("Explain why this point transaction is incorrect (5 to 1,000 characters):")?.trim();

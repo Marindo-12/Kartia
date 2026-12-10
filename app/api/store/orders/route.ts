@@ -1,6 +1,14 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
+
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -9,7 +17,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
   const { searchParams } = new URL(request.url);
   const type = searchParams.get("type"); // "purchases" | "sales"
   const status = searchParams.get("status"); // PENDING, DELIVERED, CONFIRMED, DISPUTED
@@ -24,7 +32,7 @@ export async function GET(request: Request) {
 
       const productIds = products.map((p) => p.id);
 
-      const where: any = {
+      const where: Prisma.OrderWhereInput = {
         productId: { in: productIds },
       };
 
@@ -48,7 +56,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ orders });
     } else {
       // Get user's purchases
-      const where: any = { userId };
+      const where: Prisma.OrderWhereInput = { userId };
 
       if (status) {
         where.deliveryStatus = status;

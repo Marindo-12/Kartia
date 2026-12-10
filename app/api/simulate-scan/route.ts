@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { enforceParentSpendingControls } from "@/lib/parentControls";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 const simulatedActions = {
   PRESENCE: { amount: 10, source: "PRESENCE", note: "Daily presence" },
   NOTE: { amount: 20, source: "ACADEMIC_RESULT", note: "Good grade" },
@@ -19,7 +26,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (actor.role !== "TEACHER" && actor.role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

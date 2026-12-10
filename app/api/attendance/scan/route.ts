@@ -4,6 +4,13 @@ import { processAttendance } from "@/lib/ruleEngine";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function POST(request: Request) {
   const session = await auth();
 
@@ -11,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
   if (userRole !== "TEACHER" && userRole !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -57,7 +64,7 @@ export async function POST(request: Request) {
       courseName: typeof courseName === "string" && courseName.trim() ? courseName.trim() : undefined,
       status: attendanceStatus,
       scannedAt: new Date(),
-      validatedById: (session.user as any).id,
+      validatedById: (session.user as SessionUser).id,
       metadata,
     });
 

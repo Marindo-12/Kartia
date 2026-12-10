@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 const productCategories = new Set(["BOOKS", "CREATIONS", "SERVICES", "TICKETS", "OTHER"]);
 
 export async function POST(request: Request) {
@@ -14,7 +21,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const { name, description, price, stock, category, images } = body;
-    const user = session.user as { id: string; role?: string };
+    const user = session.user as SessionUser;
 
     if (typeof name !== "string" || !name.trim() || typeof description !== "string" || !description.trim() || price === undefined || stock === undefined) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });

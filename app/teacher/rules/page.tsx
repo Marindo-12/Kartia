@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { RuleHierarchy, RuleEventType } from "@prisma/client";
 
 const eventTypes: { value: RuleEventType; label: string }[] = [
@@ -141,7 +142,7 @@ export default function TeacherRulesPage() {
       const res = await fetch(`/api/teacher/rules/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("Failed to delete");
       fetchRules();
-    } catch (error) {
+    } catch {
       alert("Failed to delete rule");
     }
   };
@@ -200,9 +201,9 @@ export default function TeacherRulesPage() {
             >
               Add Rule
             </button>
-            <a href="/teacher" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            <Link href="/teacher" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
               ← Dashboard
-            </a>
+            </Link>
           </div>
         </div>
       </header>

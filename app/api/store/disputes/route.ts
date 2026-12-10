@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function GET(request: Request) {
   const session = await auth();
 
@@ -9,7 +16,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
 
   // Only admins and teachers can view all disputes
   if (userRole !== "ADMIN" && userRole !== "TEACHER") {
@@ -20,7 +27,7 @@ export async function GET(request: Request) {
   const status = searchParams.get("status"); // OPEN, RESOLVED_BUYER, RESOLVED_SELLER, CLOSED
 
   try {
-    const where: any = {};
+    const where: Record<string, string> = {};
     if (status) {
       where.status = status;
     }

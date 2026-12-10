@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { AdminDisputesClient } from "./AdminDisputesClient";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export default async function AdminDisputesPage() {
   const session = await auth();
 
@@ -10,7 +17,7 @@ export default async function AdminDisputesPage() {
     redirect("/login");
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
 
   if (userRole !== "ADMIN" && userRole !== "TEACHER") {
     redirect("/dashboard");

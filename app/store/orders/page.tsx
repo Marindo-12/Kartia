@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { StoreOrdersClient } from "./StoreOrdersClient";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export default async function StoreOrdersPage() {
   const session = await auth();
 
@@ -10,7 +17,7 @@ export default async function StoreOrdersPage() {
     redirect("/login");
   }
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
 
   // Fetch both purchases and sales
   const [purchases, sales] = await Promise.all([
@@ -42,5 +49,5 @@ export default async function StoreOrdersPage() {
     }),
   ]);
 
-  return <StoreOrdersClient purchases={purchases} sales={sales} userId={userId} />;
+  return <StoreOrdersClient purchases={purchases} sales={sales} />;
 }

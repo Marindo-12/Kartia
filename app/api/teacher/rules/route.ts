@@ -1,8 +1,14 @@
 import { auth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 import { createRule, getTeacherRules } from "@/lib/ruleEngine";
 import { RuleHierarchy, RuleEventType } from "@prisma/client";
+
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
 
 export async function GET() {
   const session = await auth();
@@ -11,12 +17,12 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
   if (userRole !== "TEACHER" && userRole !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const teacherId = userRole === "ADMIN" ? undefined : (session.user as any).id;
+  const teacherId = userRole === "ADMIN" ? undefined : (session.user as SessionUser).id;
 
   try {
     const rules = await getTeacherRules(teacherId || "");
@@ -34,7 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
   if (userRole !== "TEACHER" && userRole !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -76,7 +82,7 @@ export async function POST(request: Request) {
     }
 
     // Teachers can only create TEACHER_COURSE rules for themselves
-    const finalTeacherId = userRole === "ADMIN" ? teacherId : (session.user as any).id;
+    const finalTeacherId = userRole === "ADMIN" ? teacherId : (session.user as SessionUser).id;
     const finalHierarchy = userRole === "ADMIN" ? hierarchy : "TEACHER_COURSE";
 
     const rule = await createRule({
@@ -91,7 +97,7 @@ export async function POST(request: Request) {
       points,
       conditions,
       validUntil: validUntil ? new Date(validUntil) : undefined,
-      createdById: (session.user as any).id,
+      createdById: (session.user as SessionUser).id,
       dailyCap,
       weeklyCap,
       monthlyCap,

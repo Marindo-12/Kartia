@@ -3,12 +3,20 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { TeamsClient } from "@/components/TeamsClient";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export default async function TeamsPage() {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
-  const userId = (session.user as any).id;
-  const userRole = (session.user as any).role;
+  const user = session.user as SessionUser;
+  const userId = user.id;
+  const userRole = user.role;
 
   // Get teams with member info
   const teams = await prisma.team.findMany({

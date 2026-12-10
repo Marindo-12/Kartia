@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { RuleEventType } from "@prisma/client";
 
 const statusOptions: { value: AttendanceInput["status"]; label: string; color: string }[] = [
   { value: "PRESENT", label: "Present", color: "bg-green-600" },

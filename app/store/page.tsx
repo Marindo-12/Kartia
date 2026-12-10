@@ -4,6 +4,13 @@ import { redirect } from "next/navigation";
 import { StoreProductList } from "@/components/StoreProductList";
 import { getUserBalance } from "@/lib/meritScore";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export default async function StorePage() {
   const session = await auth();
 
@@ -11,7 +18,7 @@ export default async function StorePage() {
     redirect("/login");
   }
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
 
   const [user, balanceData] = await Promise.all([
     prisma.user.findUnique({

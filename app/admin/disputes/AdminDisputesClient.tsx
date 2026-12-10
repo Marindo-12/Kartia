@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Dispute } from "@prisma/client";
 
 interface DisputeWithRelations extends Dispute {
@@ -23,7 +24,6 @@ interface AdminDisputesClientProps {
 export function AdminDisputesClient({ disputes }: AdminDisputesClientProps) {
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
-  const [resolving, setResolving] = useState<string | null>(null);
 
   const handleResolve = async (disputeId: string, action: "resolve_buyer" | "resolve_seller" | "close") => {
     setLoading(disputeId);
@@ -56,7 +56,7 @@ export function AdminDisputesClient({ disputes }: AdminDisputesClientProps) {
       <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900 flex items-center justify-center">
         <div className="text-center">
           <p className="text-zinc-500 dark:text-zinc-400 text-lg">No open disputes</p>
-          <a href="/admin" className="text-blue-600 hover:text-blue-700 dark:text-blue-400 ml-2">Back to Admin</a>
+          <Link href="/admin" className="text-blue-600 hover:text-blue-700 dark:text-blue-400 ml-2">Back to Admin</Link>
         </div>
       </div>
     );
@@ -67,9 +67,9 @@ export function AdminDisputesClient({ disputes }: AdminDisputesClientProps) {
       <header className="bg-white dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
           <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Dispute Management</h1>
-          <a href="/admin" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+          <Link href="/admin" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
             ← Back to Admin
-          </a>
+          </Link>
         </div>
       </header>
 

@@ -1,8 +1,16 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { CertificateList } from "@/components/CertificateList";
 import { CertificateUpload } from "@/components/CertificateUpload";
+
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
 
 export default async function CertificatesPage() {
   const session = await auth();
@@ -11,8 +19,9 @@ export default async function CertificatesPage() {
     redirect("/login");
   }
 
-  const userRole = (session.user as any).role;
-  const userId = (session.user as any).id;
+  const user = session.user as SessionUser;
+  const userRole = user.role;
+  const userId = user.id;
 
   const isAdmin = userRole === "ADMIN" || userRole === "TEACHER";
 
@@ -34,12 +43,12 @@ export default async function CertificatesPage() {
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
           <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Certificates</h1>
           <div className="flex items-center gap-4">
-            <a href="/dashboard" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            <Link href="/dashboard" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
               Dashboard
-            </a>
-            <a href="/api/auth/signout" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            </Link>
+            <Link href="/api/auth/signout" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
               Sign out
-            </a>
+            </Link>
           </div>
         </div>
       </header>

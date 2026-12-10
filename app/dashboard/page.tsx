@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { TransactionTable } from "@/components/TransactionTable";
 import { BalanceCard } from "@/components/BalanceCard";
 import { SimulateScanButton } from "@/components/SimulateScanButton";
@@ -11,6 +12,13 @@ import { CardBlockButton } from "@/components/CardBlockButton";
 import { CardReplacementRequestButton } from "@/components/CardReplacementRequestButton";
 import { ReplacementRequestHistory } from "@/components/ReplacementRequestHistory";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export default async function DashboardPage() {
   const session = await auth();
 
@@ -18,7 +26,7 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
 
   const [user, balanceData, pendingRequests, allRequests, streak] = await Promise.all([
     prisma.user.findUnique({
@@ -72,12 +80,12 @@ export default async function DashboardPage() {
             <span className="text-sm text-zinc-600 dark:text-zinc-400">
               {user.name} ({user.role})
             </span>
-            <a
+            <Link
               href="/api/auth/signout"
               className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
             >
               Sign out
-            </a>
+            </Link>
           </div>
         </div>
       </header>
@@ -92,44 +100,44 @@ export default async function DashboardPage() {
           </p>
           {user.role === "STUDENT" && <div className="mt-5"><CompanyProfileConsent initialConsent={user.companyProfileConsent} parentApproved={user.parentCompanyProfileConsent} needsParentApproval={needsParentApproval} parentLinked={Boolean(user.parentId)} /></div>}
           {(["STUDENT", "COMPANY", "ADMIN"].includes(user.role)) && (
-            <a href="/events" className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+            <Link href="/events" className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
               {user.role === "STUDENT" ? "Explore challenges" : "Manage company events"}
-            </a>
+            </Link>
           )}
           {(["STUDENT", "COMPANY", "ADMIN"].includes(user.role)) && (
-            <a href="/jobs" className="ml-2 mt-4 inline-flex rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">
+            <Link href="/jobs" className="ml-2 mt-4 inline-flex rounded-lg border border-indigo-600 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950">
               {user.role === "STUDENT" ? "Explore jobs" : "Manage job listings"}
-            </a>
+            </Link>
           )}
           {user.role === "STUDENT" && (
-            <a href="/applications" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            <Link href="/applications" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
               My applications
-            </a>
+            </Link>
           )}
           {user.role === "STUDENT" && (
-            <a href="/leaderboard" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            <Link href="/leaderboard" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
               Leaderboard
-            </a>
+            </Link>
           )}
           {user.role === "STUDENT" && (
-            <a href="/missions" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            <Link href="/missions" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
               Missions
-            </a>
+            </Link>
           )}
           {user.role === "COMPANY" && (
-            <a href="/company/talent" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            <Link href="/company/talent" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
               View opted-in talent
-            </a>
+            </Link>
           )}
           {user.role === "PARENT" && (
-            <a href="/parent" className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+            <Link href="/parent" className="mt-4 inline-flex rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
               Manage child controls
-            </a>
+            </Link>
           )}
           {["TEACHER", "VENDOR", "ADMIN"].includes(user.role) && (
-            <a href="/access" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
+            <Link href="/access" className="ml-2 mt-4 inline-flex rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 hover:bg-zinc-100 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800">
               Campus access
-            </a>
+            </Link>
           )}
         </div>
 
@@ -141,7 +149,7 @@ export default async function DashboardPage() {
               level={balanceData.level}
               levelProgress={balanceData.levelProgress}
             />
-            <TransactionTable transactions={user.txs} canContest={user.role === "STUDENT"} now={Date.now()} />
+            <TransactionTable transactions={user.txs} canContest={user.role === "STUDENT"} />
           </div>
           <div>
             {demoStudents.length > 0 && <SimulateScanButton students={demoStudents} />}

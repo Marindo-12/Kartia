@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { signCertificate, verifyCertificateSignature } from "@/lib/certificateSignature";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
@@ -33,14 +40,14 @@ export async function POST(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
+  const userRole = (session.user as SessionUser).role;
   if (userRole !== "ADMIN" && userRole !== "TEACHER") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   try {
     const { id } = await params;
-    const actor = session.user as { id: string; role: string; name?: string };
+    const actor = session.user as SessionUser;
     const result = await prisma.$transaction(async (tx) => {
       const certificate = await tx.certificate.findUnique({ where: { id } });
       if (!certificate) throw new Error("CERTIFICATE_NOT_FOUND");

@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Order } from "@prisma/client";
+
+interface ProductSeller {
+  id: string;
+  name: string | null;
+  email: string | null;
+}
 
 interface OrderWithRelations extends Order {
   product: {
@@ -10,17 +17,20 @@ interface OrderWithRelations extends Order {
     price: number;
     images: string[];
     category: string | null;
-    seller?: any;
+    seller?: ProductSeller;
     sellerId?: string;
     description?: string | null;
   } | null;
-  user?: any;
+  user?: {
+    id: string;
+    name: string | null;
+    email: string | null;
+  };
 }
 
 interface StoreOrdersClientProps {
   purchases: OrderWithRelations[];
   sales: OrderWithRelations[];
-  userId: string;
 }
 
 const statusColors: Record<string, string> = {
@@ -37,12 +47,12 @@ const statusLabels: Record<string, string> = {
   DISPUTED: "Disputed",
 };
 
-export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClientProps) {
+export function StoreOrdersClient({ purchases, sales }: StoreOrdersClientProps) {
   const [activeTab, setActiveTab] = useState<"purchases" | "sales">("purchases");
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [loading, setLoading] = useState<string | null>(null);
 
-  const handleAction = async (orderId: string, action: string, data?: any) => {
+  const handleAction = async (orderId: string, action: string, data?: Record<string, unknown>) => {
     setLoading(orderId);
     setMessage(null);
 
@@ -238,12 +248,12 @@ export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClien
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
           <h1 className="text-xl font-bold text-zinc-900 dark:text-white">My Orders</h1>
           <nav className="flex items-center gap-3">
-            <a href="/store" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            <Link href="/store" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
               Browse Store
-            </a>
-            <a href="/store/sell" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
+            </Link>
+            <Link href="/store/sell" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
               Sell
-            </a>
+            </Link>
           </nav>
         </div>
       </header>
@@ -293,12 +303,12 @@ export function StoreOrdersClient({ purchases, sales, userId }: StoreOrdersClien
             <p className="text-sm text-zinc-400 dark:text-zinc-500 mt-2">
               {activeTab === "purchases" ? "Start shopping at the store!" : "List items to start selling!"}
             </p>
-            <a
+            <Link
               href="/store"
               className="inline-block mt-4 text-blue-600 hover:text-blue-700 dark:text-blue-400"
             >
               {activeTab === "purchases" ? "Browse Store" : "Create Listing"}
-            </a>
+            </Link>
           </div>
         ) : (
           <div className="space-y-4">

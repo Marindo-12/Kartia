@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { enforceParentSpendingControls } from "@/lib/parentControls";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -10,7 +17,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const productId = typeof body.productId === "string" ? body.productId : "";
-    const buyerId = (session.user as { id: string }).id;
+    const buyerId = (session.user as SessionUser).id;
     if (!productId) return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
 
     const result = await prisma.$transaction(async (tx) => {

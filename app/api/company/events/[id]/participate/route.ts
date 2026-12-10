@@ -3,10 +3,17 @@ import { prisma } from "@/lib/prisma";
 import { isEventAudienceEligible } from "@/lib/eventAudience";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (actor.role !== "STUDENT") return NextResponse.json({ error: "Only students can register" }, { status: 403 });
   const { id } = await params;
 
@@ -38,7 +45,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
 export async function DELETE(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  const actor = session.user as { id: string; role?: string };
+  const actor = session.user as SessionUser;
   if (actor.role !== "STUDENT") return NextResponse.json({ error: "Only students can withdraw" }, { status: 403 });
   const { id } = await params;
 

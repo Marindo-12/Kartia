@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function GET() {
   const session = await auth();
 
@@ -9,8 +16,8 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
-  const userId = (session.user as any).id;
+  const userRole = (session.user as SessionUser).role;
+  const userId = (session.user as SessionUser).id;
   const isAdmin = userRole === "ADMIN" || userRole === "TEACHER";
 
   const certificates = await prisma.certificate.findMany({
@@ -29,8 +36,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userRole = (session.user as any).role;
-  const userId = (session.user as any).id;
+  const userRole = (session.user as SessionUser).role;
+  const userId = (session.user as SessionUser).id;
   const isAdmin = userRole === "ADMIN" || userRole === "TEACHER";
 
   try {

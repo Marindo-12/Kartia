@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
+interface SessionUser {
+  id: string;
+  name: string | null;
+  email: string | null;
+  role: string;
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -12,7 +19,7 @@ export async function GET(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
   const { id } = await params;
 
   try {
@@ -40,7 +47,7 @@ export async function GET(
     // Check authorization: buyer or seller
     const isBuyer = order.userId === userId;
     const isSeller = order.product.sellerId === userId;
-    const isAdmin = (session.user as any).role === "ADMIN";
+    const isAdmin = (session.user as SessionUser).role === "ADMIN";
 
     if (!isBuyer && !isSeller && !isAdmin) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -63,7 +70,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const userId = (session.user as any).id;
+  const userId = (session.user as SessionUser).id;
   const { id } = await params;
 
   try {

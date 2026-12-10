@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import { RuleEventType, RuleHierarchy } from "@prisma/client";
+import Link from "next/link";
 
 export default async function TeacherDashboardPage() {
   const session = await auth();
@@ -10,12 +10,20 @@ export default async function TeacherDashboardPage() {
     redirect("/login");
   }
 
-  const userRole = (session.user as any).role;
+  interface SessionUser {
+    id: string;
+    name: string | null;
+    email: string | null;
+    role: string;
+  }
+
+  const user = session.user as SessionUser;
+  const userRole = user.role;
   if (userRole !== "TEACHER" && userRole !== "ADMIN") {
     redirect("/dashboard");
   }
 
-  const teacherId = (session.user as any).id;
+  const teacherId = user.id;
 
   // Fetch teacher's courses (from rules they created)
   const teacherRules = await prisma.rule.findMany({
@@ -35,9 +43,6 @@ export default async function TeacherDashboardPage() {
       { eventType: "asc" },
     ],
   });
-
-  // Get unique courses from rules
-  const courses = [...new Set(teacherRules.map((r) => r.courseId).filter(Boolean))] as string[];
 
   // Fetch recent attendances for teacher's courses
   const recentAttendances = await prisma.attendance.findMany({
@@ -100,20 +105,20 @@ export default async function TeacherDashboardPage() {
           <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Teacher Dashboard</h1>
           <div className="flex items-center gap-4">
             <span className="text-sm text-zinc-600 dark:text-zinc-400">
-              {(session.user as any).name} (Teacher)
+              {user.name} (Teacher)
             </span>
-            <a
+            <Link
               href="/dashboard"
               className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
             >
               Student View
-            </a>
-            <a
+            </Link>
+            <Link
               href="/api/auth/signout"
               className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
             >
               Sign out
-            </a>
+            </Link>
           </div>
         </div>
       </header>
@@ -126,7 +131,7 @@ export default async function TeacherDashboardPage() {
             <p className="text-3xl font-bold text-zinc-900 dark:text-white mt-1">{totalStudents}</p>
           </div>
           <div className="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 p-6">
-            <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">Today's Scans</p>
+            <p className="text-sm font-medium text-zinc-500 dark:text-zinc-400">Today&apos;s Scans</p>
             <p className="text-3xl font-bold text-blue-600 dark:text-blue-400 mt-1">{todayAttendances}</p>
           </div>
           <div className="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 p-6">
@@ -148,28 +153,28 @@ export default async function TeacherDashboardPage() {
           <div className="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 p-6">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-4">Quick Actions</h2>
             <div className="grid gap-3 sm:grid-cols-2">
-              <a
+              <Link
                 href="/teacher/attendance"
                 className="p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-700/50 transition-colors"
               >
                 <h3 className="font-medium text-zinc-900 dark:text-white">Scan Attendance</h3>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">NFC card scanning</p>
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/teacher/grades"
                 className="p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-700/50 transition-colors"
               >
                 <h3 className="font-medium text-zinc-900 dark:text-white">Enter Grades</h3>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Academic results</p>
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/teacher/rules"
                 className="p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-700/50 transition-colors"
               >
                 <h3 className="font-medium text-zinc-900 dark:text-white">Manage Rules</h3>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Point allocation rules</p>
-              </a>
-              <a
+              </Link>
+              <Link
                 href="/teacher/contestations"
                 className="p-4 border border-zinc-200 dark:border-zinc-700 rounded-xl hover:bg-zinc-50 dark:hover:bg-zinc-700/50 transition-colors"
               >
@@ -177,7 +182,7 @@ export default async function TeacherDashboardPage() {
                 <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
                   {pendingContestations.length} pending
                 </p>
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -239,12 +244,12 @@ export default async function TeacherDashboardPage() {
         <div className="mt-8 bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-zinc-900 dark:text-white">Recent Attendance Scans</h2>
-            <a
+            <Link
               href="/teacher/attendance/history"
               className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
             >
               View all
-            </a>
+            </Link>
           </div>
           {recentAttendances.length === 0 ? (
             <p className="text-zinc-500 dark:text-zinc-400 text-center py-4">No recent attendances</p>
@@ -311,12 +316,12 @@ export default async function TeacherDashboardPage() {
                       </p>
                       <p className="text-sm text-zinc-600 dark:text-zinc-400 mt-1">{c.reason}</p>
                     </div>
-                    <a
+                    <Link
                       href={`/teacher/contestations/${c.id}`}
                       className="px-3 py-1.5 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700"
                     >
                       Review
-                    </a>
+                    </Link>
                   </div>
                 </div>
               ))}
