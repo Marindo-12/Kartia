@@ -37,3 +37,16 @@ Object.defineProperty(window, "localStorage", {
     clear: vi.fn(),
   },
 });
+
+// Mock window.location.reload for JSDOM
+const mockReload = vi.fn();
+Object.defineProperty(window, "location", {
+  writable: true,
+  value: {
+    ...window.location,
+    reload: mockReload,
+  },
+});
+
+// Make mockReload globally available for tests
+(window as any).__mockReload = mockReload;
