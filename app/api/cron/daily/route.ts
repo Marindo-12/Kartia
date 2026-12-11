@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { calculateMissionProgress, attendanceStreak, dayKey, previousSchoolDay } from "@/lib/missions";
 import { calculateMeritScore, calculateUserLevel, refreshUserMeritCache } from "@/lib/meritScore";
 import { calculatePointsBalance } from "@/lib/meritScore";
+import { createNotification } from "@/lib/notifications";
 import { NextResponse } from "next/server";
 
 const CRON_SECRET = process.env.CRON_SECRET;
@@ -118,6 +119,14 @@ export async function GET(request: Request) {
                   completed: true,
                   completedAt: new Date(),
                 },
+              });
+              await createNotification(tx, {
+                userId: um.userId,
+                type: "MISSION_COMPLETED",
+                title: "Mission completed",
+                message: `${mission.title} is complete. Claim its reward in Missions.`,
+                link: "/missions",
+                metadata: { missionId: mission.id },
               });
             });
             results.missionCompletions++;

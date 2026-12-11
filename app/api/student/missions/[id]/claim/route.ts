@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { calculateMissionProgress } from "@/lib/missions";
 import { calculateUserLevel } from "@/lib/meritScore";
+import { createNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
 
@@ -59,6 +60,14 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
         validationMethod: "SYSTEM_CALCULATED", note: `Mission reward: ${mission.title}`,
         metadata: { missionId: mission.id, rewardMerit: mission.rewardMerit },
       } });
+      await createNotification(tx, {
+        userId: actor.id,
+        type: "MISSION_REWARD",
+        title: "Mission completed",
+        message: `${mission.title}: ${mission.rewardPoints} points and ${mission.rewardMerit} merit rewarded.`,
+        link: "/missions",
+        metadata: { missionId: mission.id },
+      });
 
       const [meritLedger, claimedMissions] = await Promise.all([
         tx.transaction.aggregate({ where: { userId: actor.id, isContested: false, amount: { gt: 0 }, source: { in: [...meritSources] } }, _sum: { amount: true } }),
