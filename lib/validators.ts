@@ -1,5 +1,19 @@
 import { z } from "zod";
 import { Role, TransactionSource, ValidationMethod, UserLevel, RuleHierarchy, RuleEventType } from "@prisma/client";
+import { NextResponse } from "next/server";
+
+// Use z.nativeEnum for Prisma enums (works with Zod v4)
+const RoleEnum = z.nativeEnum(Role);
+const TransactionSourceEnum = z.nativeEnum(TransactionSource);
+const ValidationMethodEnum = z.nativeEnum(ValidationMethod);
+const UserLevelEnum = z.nativeEnum(UserLevel);
+const RuleHierarchyEnum = z.nativeEnum(RuleHierarchy);
+const RuleEventTypeEnum = z.nativeEnum(RuleEventType);
+
+// Helper to create enum schema from string array - Zod v4 accepts array as first argument
+function createEnumSchema<T extends readonly string[]>(values: T) {
+  return z.enum(values) as any;
+}
 
 // Auth
 export const loginSchema = z.object({
@@ -9,7 +23,7 @@ export const loginSchema = z.object({
 
 export const registerSchema = loginSchema.extend({
   name: z.string().min(2, "Name must be at least 2 characters").max(100),
-  role: z.nativeEnum(Role).default("STUDENT"),
+  role: RoleEnum.default("STUDENT"),
 });
 
 // User
@@ -44,25 +58,25 @@ export const createTransactionSchema = z.object({
   amount: z.number().int(),
   type: z.string().min(1).max(80),
   note: z.string().max(500).optional(),
-  source: z.nativeEnum(TransactionSource),
+  source: TransactionSourceEnum,
   validatorId: z.string().cuid().optional(),
-  validationMethod: z.nativeEnum(ValidationMethod).default("ADMIN_MANUAL"),
+  validationMethod: ValidationMethodEnum.default("ADMIN_MANUAL"),
   ruleId: z.string().cuid().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Rule
 export const createRuleSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
-  eventType: z.nativeEnum(RuleEventType),
-  hierarchy: z.nativeEnum(RuleHierarchy).default("TEACHER_COURSE"),
+  eventType: RuleEventTypeEnum,
+  hierarchy: RuleHierarchyEnum.default("TEACHER_COURSE"),
   establishmentId: z.string().cuid().optional(),
   departmentId: z.string().cuid().optional(),
   teacherId: z.string().cuid().optional(),
   courseId: z.string().max(120).optional(),
   points: z.number().int(),
-  conditions: z.record(z.unknown()).optional(),
+  conditions: z.record(z.string(), z.unknown()).optional(),
   validUntil: z.string().datetime().optional().nullable(),
   dailyCap: z.number().int().min(0).max(1_000_000).optional(),
   weeklyCap: z.number().int().min(0).max(1_000_000).optional(),
@@ -77,8 +91,8 @@ export const attendanceScanSchema = z.object({
   sessionId: z.string().min(1).max(120),
   courseId: z.string().max(120).optional(),
   courseName: z.string().max(200).optional(),
-  status: z.enum(["PRESENT", "LATE_5_10", "LATE_11_20", "LATE_21_30", "ABSENT", "JUSTIFIED"]),
-  metadata: z.record(z.unknown()).optional(),
+  status: createEnumSchema(["PRESENT", "LATE_5_10", "LATE_11_20", "LATE_21_30", "ABSENT", "JUSTIFIED"] as const),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Academic Result
@@ -88,7 +102,7 @@ export const academicResultSchema = z.object({
   courseName: z.string().min(1).max(200),
   grade: z.number().int().min(0),
   maxGrade: z.number().int().min(1),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Certificate
@@ -101,7 +115,7 @@ export const createCertificateSchema = z.object({
   issuedBy: z.string().optional(),
   issuerId: z.string().cuid().optional(),
   templateId: z.string().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Company Event
@@ -109,13 +123,13 @@ export const createCompanyEventSchema = z.object({
   companyId: z.string().cuid(),
   title: z.string().min(1).max(140),
   description: z.string().min(1).max(5000),
-  eventType: z.enum(["HACKATHON", "CHALLENGE", "QUIZ", "PROJECT_CONTEST", "WORKSHOP"]),
+  eventType: createEnumSchema(["HACKATHON", "CHALLENGE", "QUIZ", "PROJECT_CONTEST", "WORKSHOP"] as const),
   startDate: z.string().datetime(),
   endDate: z.string().datetime(),
   maxParticipants: z.number().int().min(1).max(500).optional(),
-  targetAudience: z.enum(["ALL", "UNIVERSITY", "HIGH_SCHOOL"]).default("ALL"),
+  targetAudience: createEnumSchema(["ALL", "UNIVERSITY", "HIGH_SCHOOL"] as const).default("ALL"),
   budgetMAD: z.number().int().min(0),
-  prizePool: z.record(z.object({
+  prizePool: z.record(z.string(), z.object({
     points: z.number().int().min(0),
     realPrize: z.string().max(200).optional(),
   })).optional(),
@@ -126,7 +140,7 @@ export const createJobOfferSchema = z.object({
   companyId: z.string().cuid(),
   title: z.string().min(1).max(200),
   description: z.string().min(1).max(5000),
-  type: z.enum(["INTERNSHIP", "FULL_TIME", "PART_TIME", "APPRENTICESHIP"]),
+  type: createEnumSchema(["INTERNSHIP", "FULL_TIME", "PART_TIME", "APPRENTICESHIP"] as const),
   location: z.string().max(200).optional(),
   remote: z.boolean().default(false),
   salaryMin: z.number().int().min(0).optional(),
@@ -141,7 +155,7 @@ export const createProductSchema = z.object({
   description: z.string().max(2000).optional(),
   price: z.number().int().min(1),
   stock: z.number().int().min(0),
-  category: z.enum(["BOOKS", "CREATIONS", "SERVICES", "TICKETS", "OTHER"]),
+  category: createEnumSchema(["BOOKS", "CREATIONS", "SERVICES", "TICKETS", "OTHER"] as const),
   isStudentListing: z.boolean().default(false),
   commissionRate: z.number().min(0).max(1).default(0.05),
   images: z.array(z.string().url()).default([]),
@@ -164,7 +178,7 @@ export const completeHandshakeSchema = z.object({
 export const parentControlsSchema = z.object({
   spendLimitDaily: z.number().int().min(0).max(1_000_000).optional().nullable(),
   spendLimitMonthly: z.number().int().min(0).max(1_000_000).optional().nullable(),
-  blockedCategories: z.array(z.enum(["BOOKS", "CREATIONS", "SERVICES", "TICKETS", "OTHER"])).default([]),
+  blockedCategories: z.array(createEnumSchema(["BOOKS", "CREATIONS", "SERVICES", "TICKETS", "OTHER"] as const)).default([]),
   notifications: z.boolean().default(true),
 });
 
@@ -172,7 +186,7 @@ export const parentControlsSchema = z.object({
 export const createTeamSchema = z.object({
   name: z.string().min(1).max(100),
   description: z.string().max(500).optional(),
-  type: z.enum(["CLUB", "CLASS", "PROJECT_GROUP", "HOUSE"]),
+  type: createEnumSchema(["CLUB", "CLASS", "PROJECT_GROUP", "HOUSE"] as const),
 });
 
 export const updateTeamSchema = createTeamSchema.partial();
@@ -180,7 +194,7 @@ export const updateTeamSchema = createTeamSchema.partial();
 // Merchant Partner
 export const createMerchantSchema = z.object({
   name: z.string().min(1).max(100),
-  category: z.enum(["CAFE", "BOOKSTORE", "TRANSPORT", "GYM", "RESTAURANT", "OTHER"]),
+  category: createEnumSchema(["CAFE", "BOOKSTORE", "TRANSPORT", "GYM", "RESTAURANT", "OTHER"] as const),
   description: z.string().max(1000).optional(),
   contactEmail: z.string().email().optional(),
   phone: z.string().max(30).optional(),
@@ -192,11 +206,11 @@ export const createMerchantSchema = z.object({
 // Access Point
 export const createAccessPointSchema = z.object({
   name: z.string().min(1).max(100),
-  type: z.enum(["DOOR", "LIBRARY", "PRINTER", "SPORTS", "DORMITORY", "CAFETERIA", "BUS"]),
+  type: createEnumSchema(["DOOR", "LIBRARY", "PRINTER", "SPORTS", "DORMITORY", "CAFETERIA", "BUS"] as const),
   location: z.string().max(200).optional(),
   readerId: z.string().max(100).optional(),
-  requiredRole: z.nativeEnum(Role).optional(),
-  metadata: z.record(z.unknown()).optional(),
+  requiredRole: RoleEnum.optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
 // Season
@@ -205,7 +219,7 @@ export const createSeasonSchema = z.object({
   description: z.string().max(1000).optional(),
   startDate: z.string().datetime(),
   endDate: z.string().datetime(),
-  rewards: z.record(z.unknown()).optional(),
+  rewards: z.record(z.string(), z.unknown()).optional(),
   isActive: z.boolean().default(false),
 });
 
@@ -214,16 +228,16 @@ export const createMissionSchema = z.object({
   seasonId: z.string().cuid().optional(),
   title: z.string().min(1).max(100),
   description: z.string().max(1000).optional(),
-  type: z.enum(["DAILY", "WEEKLY", "SEASONAL", "SPECIAL"]),
+  type: createEnumSchema(["DAILY", "WEEKLY", "SEASONAL", "SPECIAL"] as const),
   requirements: z.object({
-    type: z.enum(["ATTENDANCE", "STREAK", "PROJECT_COMPLETED"]),
+    type: createEnumSchema(["ATTENDANCE", "STREAK", "PROJECT_COMPLETED"] as const),
     count: z.number().int().min(1).max(1000),
-    period: z.enum(["WEEK", "MONTH", "YEAR"]).optional(),
-    status: z.enum(["PRESENT", "LATE_5_10", "LATE_11_20", "LATE_21_30"]).optional(),
+    period: createEnumSchema(["WEEK", "MONTH", "YEAR"] as const).optional(),
+    status: createEnumSchema(["PRESENT", "LATE_5_10", "LATE_11_20", "LATE_21_30"] as const).optional(),
   }),
   rewardPoints: z.number().int().min(0).default(0),
   rewardMerit: z.number().int().min(0).default(0),
-  rewardItems: z.record(z.unknown()).optional(),
+  rewardItems: z.record(z.string(), z.unknown()).optional(),
   isActive: z.boolean().default(true),
 });
 
@@ -231,17 +245,17 @@ export const createMissionSchema = z.object({
 export const vendorChargeSchema = z.object({
   cardUid: z.string().min(1).max(120),
   amount: z.number().int().negative(),
-  type: z.enum(["BUS", "BUVETTE", "STORE", "CUSTOM", "MERCHANT_PAYMENT"]),
+  type: createEnumSchema(["BUS", "BUVETTE", "STORE", "CUSTOM", "MERCHANT_PAYMENT"] as const),
   note: z.string().max(500).optional(),
   merchantId: z.string().cuid(),
 });
 
 // User Level Config
 export const userLevelConfigSchema = z.object({
-  level: z.nativeEnum(UserLevel),
+  level: UserLevelEnum,
   minMeritScore: z.number().int().min(0),
   maxMeritScore: z.number().int().min(0).optional().nullable(),
-  perks: z.record(z.unknown()).optional(),
+  perks: z.record(z.string(), z.unknown()).optional(),
   badgeUrl: z.string().url().optional().nullable(),
 });
 

@@ -67,7 +67,7 @@ export async function GET(request: Request) {
     ]);
 
     // Attendance stats
-    const attendanceStats = attendances.reduce(
+    const attendanceStats = attendances.reduce<Record<string, number>>(
       (acc, a) => {
         acc.total++;
         acc[a.status] = (acc[a.status] || 0) + 1;
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
     };
 
     // Contestations
-    const contestationStats = contestations.reduce(
+    const contestationStats = contestations.reduce<Record<string, number>>(
       (acc, c) => {
         acc[c.status] = (acc[c.status] || 0) + 1;
         return acc;

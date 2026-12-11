@@ -52,11 +52,10 @@ export async function GET(request: Request) {
         hierarchy: "TEACHER_COURSE",
         isActive: true,
       },
-      select: { id: true, courseId: true, courseName: true, eventType: true, points: true },
+      select: { id: true, courseId: true, eventType: true, points: true },
     });
 
     const courseIds = [...new Set(teacherRules.map((r) => r.courseId).filter(Boolean))] as string[];
-    const courseNames = new Map(teacherRules.map((r) => [r.courseId, r.courseName]).filter(([, v]) => v));
 
     // Attendance stats
     const attendanceWhere = {
@@ -148,7 +147,7 @@ export async function GET(request: Request) {
         },
         byCourse: attendanceByCourse.map((c) => ({
           courseId: c.courseId,
-          courseName: courseNames.get(c.courseId) || "Unknown",
+          courseName: c.courseId || "Unknown",
           attendanceCount: c._count.courseId,
           totalPoints: c._sum.points ?? 0,
         })),

@@ -44,10 +44,11 @@ export async function POST(
     if (!handshake.orderId) {
       return NextResponse.json({ error: "No order associated with this handshake" }, { status: 400 });
     }
+    const orderId = handshake.orderId;
 
     const confirmed = await prisma.$transaction(async (tx) => {
       const order = await tx.order.findUnique({
-        where: { id: handshake.orderId },
+        where: { id: orderId },
         include: { product: true },
       });
 
