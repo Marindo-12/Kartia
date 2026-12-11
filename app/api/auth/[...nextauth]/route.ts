@@ -3,6 +3,8 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
+import { authRateLimit } from "@/lib/middleware/rateLimit";
+import { NextRequest, NextResponse } from "next/server";
 
 interface AuthUser {
   id: string;
@@ -18,7 +20,7 @@ interface SessionUser {
   role: string;
 }
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+const nextAuthHandlers = NextAuth({
   adapter: PrismaAdapter(prisma),
   providers: [
     CredentialsProvider({
@@ -82,4 +84,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
 });
 
-export const { GET, POST } = handlers;
+// Wrap handlers with rate limiting for POST (sign in)
+async function rateLimitedPOST(request: NextRequest) {
+  const rateLimitResponse = authRateLimit(request);
+  if (rateLimitResponse) return rateLimitResponse;
+  return nextAuthHandlers.handlers.POST(request);
+}
+
+// GET requests (sign out, session check) don't need rate limiting
+export const GET = nextAuthHandlers.handlers.GET;
+export const POST = rateLimitedPOST;
+
+// Re-export auth for use in server components
+export const auth = nextAuthHandlers.auth;
+export const handlers = nextAuthHandlers.handlers;
+export const signIn = nextAuthHandlers.signIn;
+export const signOut = nextAuthHandlers.signOut;

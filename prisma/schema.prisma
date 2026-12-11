@@ -459,6 +459,7 @@ model Order {
   deliveryConfirmedAt DateTime?
   deliveryMethod String? // NFC_HANDOFF, IN_PERSON, DIGITAL
   nfcHandshakeId String? // For NFC delivery confirmation
+  nfcHandshakes  NFCHandshake[] @relation("OrderNFCHandshake")
   dispute       Dispute?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
@@ -474,6 +475,7 @@ model NFCHandshake {
   sellerId  String
   seller    User     @relation("SellerHandshakes", fields: [sellerId], references: [id])
   orderId   String?
+  order     Order?   @relation("OrderNFCHandshake", fields: [orderId], references: [id])
   status    String   @default("PENDING") // PENDING, COMPLETED, USED, EXPIRED
   expiresAt DateTime
   createdAt DateTime @default(now())

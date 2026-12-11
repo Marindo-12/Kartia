@@ -1,6 +1,8 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { apiRateLimit } from "@/lib/middleware/rateLimit";
+import { createSeasonSchema, validateBody } from "@/lib/validators";
 
 interface SessionUser {
   id: string;
@@ -9,7 +11,11 @@ interface SessionUser {
   role: string;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  // Apply rate limiting
+  const rateLimitResponse = apiRateLimit(request as any);
+  if (rateLimitResponse) return rateLimitResponse;
+
   const session = await auth();
   if (!session?.user || (session.user as SessionUser).role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -30,40 +36,40 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  // Apply rate limiting
+  const rateLimitResponse = apiRateLimit(request as any);
+  if (rateLimitResponse) return rateLimitResponse;
+
   const session = await auth();
   if (!session?.user || (session.user as SessionUser).role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  // Validate request body with Zod
+  const validation = await validateBody(request, createSeasonSchema);
+  if (!validation.success) return validation.error;
+
+  const { name, description, startDate, endDate, rewards, isActive } = validation.data;
+
+  const start = new Date(startDate);
+  const end = new Date(endDate);
+
+  // If activating this season, deactivate others
+  if (isActive) {
+    await prisma.season.updateMany({
+      where: { isActive: true },
+      data: { isActive: false },
+    });
+  }
+
   try {
-    const body = await request.json();
-    const { name, description, startDate, endDate, rewards, isActive } = body;
-
-    if (!name || !name.trim() || !startDate || !endDate) {
-      return NextResponse.json({ error: "Name, start date, and end date are required" }, { status: 400 });
-    }
-
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
-      return NextResponse.json({ error: "Invalid date range" }, { status: 400 });
-    }
-
-    // If activating this season, deactivate others
-    if (isActive) {
-      await prisma.season.updateMany({
-        where: { isActive: true },
-        data: { isActive: false },
-      });
-    }
-
     const season = await prisma.season.create({
       data: {
         name: name.trim(),
         description: description?.trim() || null,
         startDate: start,
         endDate: end,
-        rewards: rewards as Record<string, unknown> | null,
+        rewards: rewards as any ?? null,
         isActive: isActive ?? false,
       },
     });

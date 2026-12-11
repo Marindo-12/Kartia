@@ -2,6 +2,13 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { enforceParentSpendingControls } from "@/lib/parentControls";
 import { NextResponse } from "next/server";
+import { purchaseRateLimit } from "@/lib/middleware/rateLimit";
+import { z } from "zod";
+import { validateBody } from "@/lib/validators";
+
+const storeBuySchema = z.object({
+  productId: z.string().cuid(),
+});
 
 interface SessionUser {
   id: string;
@@ -11,15 +18,21 @@ interface SessionUser {
 }
 
 export async function POST(request: Request) {
+  // Apply rate limiting
+  const rateLimitResponse = purchaseRateLimit(request as any);
+  if (rateLimitResponse) return rateLimitResponse;
+
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  try {
-    const body = await request.json();
-    const productId = typeof body.productId === "string" ? body.productId : "";
-    const buyerId = (session.user as SessionUser).id;
-    if (!productId) return NextResponse.json({ error: "Product ID is required" }, { status: 400 });
+  // Validate request body with Zod
+  const validation = await validateBody(request, storeBuySchema);
+  if (!validation.success) return validation.error;
 
+  const { productId } = validation.data;
+  const buyerId = (session.user as SessionUser).id;
+
+  try {
     const result = await prisma.$transaction(async (tx) => {
       const product = await tx.product.findUnique({ where: { id: productId } });
       if (!product || product.moderationStatus !== "APPROVED") throw new Error("Product is unavailable");

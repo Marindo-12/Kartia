@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { apiRateLimit } from "@/lib/middleware/rateLimit";
 
 interface SessionUser {
   id: string;
@@ -10,9 +11,13 @@ interface SessionUser {
 }
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  // Apply rate limiting
+  const rateLimitResponse = apiRateLimit(request as any);
+  if (rateLimitResponse) return rateLimitResponse;
+
   const session = await auth();
   if (!session?.user || (session.user as SessionUser).role !== "ADMIN") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });

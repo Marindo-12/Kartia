@@ -2,6 +2,8 @@ import { auth } from "@/lib/auth";
 import { NextResponse } from "next/server";
 import { createRule, getTeacherRules } from "@/lib/ruleEngine";
 import { RuleHierarchy, RuleEventType } from "@prisma/client";
+import { apiRateLimit } from "@/lib/middleware/rateLimit";
+import { createRuleSchema, validateBody } from "@/lib/validators";
 
 interface SessionUser {
   id: string;
@@ -10,7 +12,10 @@ interface SessionUser {
   role: string;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  // Apply rate limiting
+  const rateLimitResponse = apiRateLimit(request as any);
+  if (rateLimitResponse) return rateLimitResponse;
   const session = await auth();
 
   if (!session?.user) {
@@ -34,6 +39,10 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  // Apply rate limiting
+  const rateLimitResponse = apiRateLimit(request as any);
+  if (rateLimitResponse) return rateLimitResponse;
+
   const session = await auth();
 
   if (!session?.user) {
@@ -45,46 +54,32 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  // Validate request body with Zod
+  const validation = await validateBody(request, createRuleSchema);
+  if (!validation.success) return validation.error;
+
+  const {
+    name,
+    description,
+    eventType,
+    hierarchy,
+    establishmentId,
+    departmentId,
+    teacherId,
+    courseId,
+    points,
+    conditions,
+    validUntil,
+    dailyCap,
+    weeklyCap,
+    monthlyCap,
+  } = validation.data;
+
+  // Teachers can only create TEACHER_COURSE rules for themselves
+  const finalTeacherId = userRole === "ADMIN" ? teacherId : (session.user as SessionUser).id;
+  const finalHierarchy = userRole === "ADMIN" ? hierarchy : "TEACHER_COURSE";
+
   try {
-    const body = await request.json();
-    const {
-      name,
-      description,
-      eventType,
-      hierarchy,
-      establishmentId,
-      departmentId,
-      teacherId,
-      courseId,
-      points,
-      conditions,
-      validUntil,
-      dailyCap,
-      weeklyCap,
-      monthlyCap,
-    } = body;
-
-    // Validate required fields
-    if (!name || !eventType || !hierarchy || points === undefined) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
-    const caps = [dailyCap, weeklyCap, monthlyCap];
-    if (typeof points !== "number" || !Number.isSafeInteger(points) || caps.some((cap) => cap !== undefined && (!Number.isSafeInteger(cap) || cap < 0 || cap > 1_000_000))) {
-      return NextResponse.json({ error: "Points must be a whole number and budget caps must be between 0 and 1,000,000" }, { status: 400 });
-    }
-
-    // Validate enums
-    if (!Object.values(RuleHierarchy).includes(hierarchy)) {
-      return NextResponse.json({ error: "Invalid hierarchy" }, { status: 400 });
-    }
-    if (!Object.values(RuleEventType).includes(eventType)) {
-      return NextResponse.json({ error: "Invalid eventType" }, { status: 400 });
-    }
-
-    // Teachers can only create TEACHER_COURSE rules for themselves
-    const finalTeacherId = userRole === "ADMIN" ? teacherId : (session.user as SessionUser).id;
-    const finalHierarchy = userRole === "ADMIN" ? hierarchy : "TEACHER_COURSE";
-
     const rule = await createRule({
       name,
       description,

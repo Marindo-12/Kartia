@@ -12,17 +12,17 @@ function windowStart(period: unknown, now: Date) {
   return start;
 }
 
-function dayKey(date: Date) {
+export function dayKey(date: Date) {
   return `${date.getUTCFullYear()}-${date.getUTCMonth()}-${date.getUTCDate()}`;
 }
 
-function previousSchoolDay(date: Date) {
+export function previousSchoolDay(date: Date) {
   const previous = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate() - 1));
   while (previous.getUTCDay() === 0 || previous.getUTCDay() === 6) previous.setUTCDate(previous.getUTCDate() - 1);
   return previous;
 }
 
-function attendanceStreak(dates: Date[]) {
+export function attendanceStreak(dates: Date[]) {
   const unique = [...new Map(dates.map((date) => [dayKey(date), date])).values()].sort((a, b) => a.getTime() - b.getTime());
   if (!unique.length) return 0;
   let current = 1;

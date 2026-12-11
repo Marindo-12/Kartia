@@ -1,6 +1,8 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { scanRateLimit } from "@/lib/middleware/rateLimit";
+import { initiateHandshakeSchema, completeHandshakeSchema, validateBody } from "@/lib/validators";
 
 interface SessionUser {
   id: string;
@@ -10,6 +12,10 @@ interface SessionUser {
 }
 
 export async function POST(request: Request) {
+  // Apply rate limiting
+  const rateLimitResponse = scanRateLimit(request as any);
+  if (rateLimitResponse) return rateLimitResponse;
+
   const session = await auth();
 
   if (!session?.user) {
@@ -20,13 +26,13 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json();
-    const { action, orderId, buyerCardUid, sellerCardUid } = body;
+    const { action } = body;
 
     if (action === "initiate") {
-      // Buyer initiates handshake by tapping their card
-      if (!orderId) {
-        return NextResponse.json({ error: "Order ID required" }, { status: 400 });
-      }
+      // Validate initiate handshake request
+      const validation = await validateBody(request, initiateHandshakeSchema);
+      if (!validation.success) return validation.error;
+      const { orderId } = validation.data;
 
       const order = await prisma.order.findUnique({
         where: { id: orderId },
@@ -68,11 +74,10 @@ export async function POST(request: Request) {
     }
 
     if (action === "complete") {
-      // Seller completes handshake by tapping their card
-      // Request contains both card UIDs (buyer's and seller's)
-      if (!orderId || !buyerCardUid || !sellerCardUid) {
-        return NextResponse.json({ error: "Both card UIDs required" }, { status: 400 });
-      }
+      // Validate complete handshake request
+      const validation = await validateBody(request, completeHandshakeSchema);
+      if (!validation.success) return validation.error;
+      const { orderId, buyerCardUid, sellerCardUid } = validation.data;
 
       // Find users by card UIDs
       const [buyerCard, sellerCard] = await Promise.all([

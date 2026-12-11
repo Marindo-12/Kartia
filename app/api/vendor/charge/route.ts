@@ -2,6 +2,8 @@ import { auth } from "@/lib/auth";
 import { enforceParentSpendingControls } from "@/lib/parentControls";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { purchaseRateLimit } from "@/lib/middleware/rateLimit";
+import { vendorChargeSchema, validateBody } from "@/lib/validators";
 
 interface SessionUser {
   id: string;
@@ -11,20 +13,22 @@ interface SessionUser {
 }
 
 export async function POST(request: Request) {
+  // Apply rate limiting
+  const rateLimitResponse = purchaseRateLimit(request as any);
+  if (rateLimitResponse) return rateLimitResponse;
+
   const session = await auth();
   if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const actor = session.user as SessionUser;
   if (!["VENDOR", "TEACHER", "ADMIN"].includes(actor.role ?? "")) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
-  try {
-    const body = await request.json();
-    const { cardUid, amount, type, note, merchantId } = body;
-    if (typeof cardUid !== "string" || !cardUid || typeof merchantId !== "string" || !merchantId || !Number.isSafeInteger(amount) || typeof type !== "string" || !type.trim()) {
-      return NextResponse.json({ error: "Card, merchant, integer amount, and payment type are required" }, { status: 400 });
-    }
-    if (amount >= 0) return NextResponse.json({ error: "Amount must be negative for charges" }, { status: 400 });
-    if (!["BUS", "BUVETTE", "STORE", "CUSTOM", "MERCHANT_PAYMENT"].includes(type)) return NextResponse.json({ error: "Invalid payment type" }, { status: 400 });
+  // Validate request body with Zod
+  const validation = await validateBody(request, vendorChargeSchema);
+  if (!validation.success) return validation.error;
 
+  const { cardUid, amount, type, note, merchantId } = validation.data;
+
+  try {
     const result = await prisma.$transaction(async (tx) => {
       const merchant = await tx.merchantPartner.findFirst({
         where: { id: merchantId, isActive: true, ...(actor.role === "VENDOR" ? { ownerId: actor.id } : {}) },
