@@ -119,20 +119,6 @@ export async function GET(request: Request) {
                   completedAt: new Date(),
                 },
               });
-
-              if (mission.rewardPoints > 0) {
-                await tx.transaction.create({
-                  data: {
-                    userId: um.userId,
-                    amount: mission.rewardPoints,
-                    type: "MISSION_REWARD",
-                    source: "SERIES_BONUS",
-                    validationMethod: "SYSTEM_CALCULATED",
-                    note: `Auto-completed mission: ${mission.title}`,
-                    metadata: { missionId: mission.id, rewardMerit: mission.rewardMerit },
-                  },
-                });
-              }
             });
             results.missionCompletions++;
           }

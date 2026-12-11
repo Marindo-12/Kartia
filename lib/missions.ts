@@ -22,18 +22,21 @@ export function previousSchoolDay(date: Date) {
   return previous;
 }
 
-export function attendanceStreak(dates: Date[]) {
+export function attendanceStreak(dates: Date[], now = new Date()) {
   const unique = [...new Map(dates.map((date) => [dayKey(date), date])).values()].sort((a, b) => a.getTime() - b.getTime());
   if (!unique.length) return 0;
+  const latest = unique[unique.length - 1];
+  const latestIsActive = dayKey(latest) === dayKey(now) ||
+    dayKey(latest) === dayKey(previousSchoolDay(now));
+  if (!latestIsActive) return 0;
+
   let current = 1;
-  let best = 1;
-  for (let index = 1; index < unique.length; index++) {
+  for (let index = unique.length - 1; index > 0; index--) {
     const expected = previousSchoolDay(unique[index]);
     if (dayKey(expected) === dayKey(unique[index - 1])) current++;
-    else current = 1;
-    best = Math.max(best, current);
+    else break;
   }
-  return best;
+  return current;
 }
 
 export async function calculateMissionProgress(
