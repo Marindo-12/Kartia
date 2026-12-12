@@ -143,18 +143,6 @@
       font-size: 14px
     }
 
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px
-    }
-
-    .nav-actions .login-link {
-      background: transparent;
-      color: #fff;
-      border-color: #4a4a4a
-    }
-
     .links a {
       color: #a5a5a5;
       text-decoration: none;

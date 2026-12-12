@@ -6,7 +6,6 @@ export function initWelcomeEffects(): () => void {
   let chipTimer: ReturnType<typeof setInterval> | null = null;
   const run = () => {
     var $ = function (i) { return document.getElementById(i) }, card = $('card'), scene = $('scene'), stage = $('stage'), root = document.documentElement;
-    if (!card || !scene || !stage) return;
         var rm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
         /* pedestal glass layers */
@@ -71,11 +70,9 @@ export function initWelcomeEffects(): () => void {
         var bal = 1250, mer = 1250, hist = [], shown = { bal: 1250, mer: 1250 };
         var f = function (n) { return Math.round(n).toLocaleString('fr-FR') };
         function roll(id, to) {
-          var target = $(id);
-          if (!target) return;
           var a = shown[id], t0 = performance.now(); (function s(n) {
             var p = Math.min(1, (n - t0) / 600), e = 1 - Math.pow(1 - p, 3), v = a + (to - a) * e;
-            target.textContent = f(v); if (id == 'bal') document.querySelectorAll('.bbv').forEach(function (x) { x.textContent = f(v) + ' pts' }); if (p < 1) requestAnimationFrame(s); else shown[id] = to
+            $(id).textContent = f(v); if (id == 'bal') document.querySelectorAll('.bbv').forEach(function (x) { x.textContent = f(v) + ' pts' }); if (p < 1) requestAnimationFrame(s); else shown[id] = to
           })(t0)
         }
         function chip(t, g) {
@@ -85,11 +82,11 @@ export function initWelcomeEffects(): () => void {
         }
         function log(t, d) { hist.unshift([t, d]); if (hist.length > 6) hist.pop() }
         function draw() {
-          roll('bal', bal); roll('mer', mer); if ($('lvl')) $('lvl').textContent = mer >= 2000 ? 'Or' : mer >= 1500 ? 'Argent' : 'Bronze';
-          if ($('hist')) $('hist').innerHTML = hist.map(function (h, i) { return '<li' + (i ? ' style="animation:none"' : '') + '><span>' + h[0] + '</span><b class="' + (h[1] >= 0 ? 'pos' : 'neg') + '">' + (h[1] > 0 ? '+' : '') + h[1] + '</b></li>' }).join('');
-          document.querySelectorAll('#store button').forEach(function (b, i) { b.disabled = bal < (items[i]?.[1] ?? Infinity) })
+          roll('bal', bal); roll('mer', mer); $('lvl').textContent = mer >= 2000 ? 'Or' : mer >= 1500 ? 'Argent' : 'Bronze';
+          $('hist').innerHTML = hist.map(function (h, i) { return '<li' + (i ? ' style="animation:none"' : '') + '><span>' + h[0] + '</span><b class="' + (h[1] >= 0 ? 'pos' : 'neg') + '">' + (h[1] > 0 ? '+' : '') + h[1] + '</b></li>' }).join('');
+          document.querySelectorAll('#store button').forEach(function (b, i) { b.disabled = bal < items[i][1] })
         }
-        function say(t) { if ($('msg')) $('msg').textContent = t }
+        function say(t) { $('msg').textContent = t }
         rs.forEach(function (r) {
           var b = document.createElement('button'); b.textContent = r[0]; b.className = r[1] > 0 ? 'g' : r[1] < 0 ? 'r' : '';
           b.onclick = function () {
@@ -131,12 +128,6 @@ export function initWelcomeEffects(): () => void {
     disposed = true;
     if (chipTimer) clearInterval(chipTimer);
     cleanups.forEach((cleanup) => cleanup());
-    ["rules", "pay", "store", "hist"].forEach((id) => {
-      const element = document.getElementById(id);
-      if (element) element.innerHTML = "";
-    });
-    document.querySelectorAll(".ri .scene").forEach((node) => node.remove());
-    document.querySelectorAll(".chip").forEach((node) => node.remove());
     // The original page's animation loop checks visibility; stop any remaining
     // timers/listeners when navigating away from this route.
     document.querySelectorAll(".chip").forEach((node) => node.remove());
