@@ -84,7 +84,8 @@ export function initWelcomeEffects(): () => void {
         function draw() {
           roll('bal', bal); roll('mer', mer); $('lvl').textContent = mer >= 2000 ? 'Or' : mer >= 1500 ? 'Argent' : 'Bronze';
           $('hist').innerHTML = hist.map(function (h, i) { return '<li' + (i ? ' style="animation:none"' : '') + '><span>' + h[0] + '</span><b class="' + (h[1] >= 0 ? 'pos' : 'neg') + '">' + (h[1] > 0 ? '+' : '') + h[1] + '</b></li>' }).join('');
-          document.querySelectorAll('#store button').forEach(function (b, i) { b.disabled = bal < items[i][1] })
+          const storeButtons = document.querySelectorAll('#store button');
+          items.forEach((item, i) => { if (storeButtons[i]) storeButtons[i].disabled = bal < item[1] })
         }
         function say(t) { $('msg').textContent = t }
         rs.forEach(function (r) {
@@ -128,6 +129,12 @@ export function initWelcomeEffects(): () => void {
     disposed = true;
     if (chipTimer) clearInterval(chipTimer);
     cleanups.forEach((cleanup) => cleanup());
+    ["rules", "pay", "store", "hist"].forEach((id) => {
+      const element = document.getElementById(id);
+      if (element) element.innerHTML = "";
+    });
+    document.querySelectorAll(".ri .scene").forEach((node) => node.remove());
+    document.querySelectorAll("#ped .disk.l").forEach((node) => node.remove());
     // The original page's animation loop checks visibility; stop any remaining
     // timers/listeners when navigating away from this route.
     document.querySelectorAll(".chip").forEach((node) => node.remove());
