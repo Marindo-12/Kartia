@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Connexion | Kartia" };
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-black text-white">Chargement…</div>}>
+    <Suspense fallback={<div aria-busy="true" className="min-h-dvh bg-white dark:bg-black" />}>
       <LoginForm />
     </Suspense>
   );

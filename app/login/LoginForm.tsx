@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { signIn } from "next-auth/react";
-import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
-
-const ROLE_HOME: Record<string, string> = {
-  student: "/dashboard",
-  admin: "/admin/dashboard",
-  university: "/university/dashboard",
-};
 
 const SERIF = { fontFamily: 'var(--font-newsreader), "Newsreader", Georgia, serif' } as const;
 
-/** Clearly visible fields in dark mode: lighter fill, a real border, a strong focus ring. */
+// Passer à true quand la connexion Google/Apple sera implémentée côté backend
+const SHOW_SOCIAL = false;
+
+// text-base (16px) évite le zoom automatique d'iOS dans les champs
 const INPUT =
-  "h-[52px] w-full rounded-xl border border-white/20 bg-white/[0.07] text-[15px] text-white outline-none transition-all duration-300 placeholder:text-white/40 hover:border-white/40 focus:border-white focus:bg-white/[0.11] focus:ring-4 focus:ring-white/15 disabled:opacity-60";
+  "h-12 w-full rounded-xl border border-zinc-300 bg-white px-4 text-base text-zinc-900 outline-none transition placeholder:text-zinc-400 hover:border-zinc-400 focus:border-zinc-900 focus:ring-4 focus:ring-zinc-900/10 disabled:opacity-60 " +
+  "dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:hover:border-white/40 dark:focus:border-white dark:focus:ring-white/15";
+
+const LABEL = "text-sm font-medium text-zinc-700 dark:text-white/80";
+const LINK = "text-sm font-medium text-zinc-500 underline-offset-4 transition hover:text-zinc-900 hover:underline dark:text-white/60 dark:hover:text-white";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -26,7 +26,7 @@ export default function LoginForm() {
 
   const rootRef = useRef<HTMLElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const errorRef = useRef<HTMLDivElement>(null);
+  const errorRef = useRef<HTMLParagraphElement>(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -35,13 +35,6 @@ export default function LoginForm() {
   const [submitting, setSubmitting] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
 
-  /* entrance animation (skipped when the user asks for reduced motion) */
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    // CSS animations handle the entrance via lg-in classes
-  }, []);
-
-  /* the video: show it once it can play, and keep it still for reduced motion */
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
@@ -49,17 +42,16 @@ export default function LoginForm() {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) v.pause();
   }, []);
 
-  /* the error box shakes each time a new error appears */
   useEffect(() => {
     if (error && errorRef.current) {
       errorRef.current.animate(
         [{ transform: "translateX(-10px)", opacity: 0 }, { transform: "translateX(0)", opacity: 1 }],
-        { duration: 600, easing: "cubic-bezier(0.68, -0.55, 0.265, 1.55)" }
+        { duration: 500, easing: "cubic-bezier(0.68, -0.55, 0.265, 1.55)" }
       );
     }
   }, [error]);
 
-  /* the dotted grid lights up around the cursor */
+  // La grille de points s'illumine autour du curseur
   function handlePointerMove(e: PointerEvent<HTMLElement>) {
     const el = rootRef.current;
     if (!el) return;
@@ -70,18 +62,13 @@ export default function LoginForm() {
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
     if (submitting) return;
 
     setError(null);
     setSubmitting(true);
 
     try {
-      const result = await signIn("credentials", {
-        email,
-        password,
-        redirect: false,
-      });
+      const result = await signIn("credentials", { email, password, redirect: false });
 
       if (result?.error) {
         setError("Email ou mot de passe invalide.");
@@ -90,7 +77,7 @@ export default function LoginForm() {
         router.refresh();
       }
     } catch {
-      setError("Impossible de contacter le serveur. Réessayez.");
+      setError("Serveur injoignable. Réessayez.");
     } finally {
       setSubmitting(false);
     }
@@ -100,26 +87,26 @@ export default function LoginForm() {
     <main
       ref={rootRef}
       onPointerMove={handlePointerMove}
-      className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-black px-4 py-6 text-white sm:px-6 lg:px-10"
-      style={{ "--mx": "50%", "--my": "30%" } as React.CSSProperties}
+      className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-white text-zinc-900 dark:bg-black dark:text-white lg:bg-zinc-100 lg:p-10 lg:dark:bg-black"
+      style={{ "--mx": "50%", "--my": "30%" } as CSSProperties}
     >
-      {/* dotted grid, revealed around the cursor */}
+      {/* grille de points (écrans larges uniquement) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none absolute inset-0 hidden text-zinc-900 sm:block dark:text-white"
         style={{
-          backgroundImage: "radial-gradient(rgba(255,255,255,.9) 1px, transparent 1.6px)",
+          backgroundImage: "radial-gradient(currentColor 1px, transparent 1.6px)",
           backgroundSize: "30px 30px",
-          WebkitMaskImage: "radial-gradient(260px at var(--mx) var(--my), #000, transparent)",
-          maskImage: "radial-gradient(260px at var(--mx) var(--my), #000, transparent)",
+          WebkitMaskImage: "radial-gradient(260px at var(--mx) var(--my), rgba(0,0,0,.5), transparent)",
+          maskImage: "radial-gradient(260px at var(--mx) var(--my), rgba(0,0,0,.5), transparent)",
         }}
       />
 
-      <div
-        className="relative grid w-[min(100%,28rem)] overflow-hidden rounded-[28px] border border-white/15 bg-[#0a0a0a] shadow-[0_40px_120px_-40px_rgba(255,255,255,0.22)] lg:min-h-[680px] lg:w-full lg:max-w-5xl lg:grid-cols-[1.05fr_1fr]"
-      >
-        {/* video panel */}
-        <section className="relative hidden min-w-0 overflow-hidden bg-[#111] lg:block lg:h-auto">
+      {/* mobile : plein écran sans carte / desktop : carte à deux colonnes */}
+      <div className="relative grid w-full lg:max-w-5xl lg:grid-cols-[1.05fr_1fr] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-zinc-200 lg:bg-white lg:shadow-2xl lg:shadow-black/10 lg:dark:border-white/15 lg:dark:bg-zinc-950 lg:dark:shadow-white/10">
+
+        {/* panneau vidéo (desktop) : toujours sombre, quel que soit le thème */}
+        <section className="relative hidden min-h-[640px] overflow-hidden bg-zinc-900 text-white lg:block">
           <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,#2a2a2a,#050505_72%)]" />
           <video
             ref={videoRef}
@@ -137,197 +124,132 @@ export default function LoginForm() {
           </video>
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/40" />
 
-          <Link href="/welcome" className="absolute left-8 top-7 text-[26px] italic text-white" style={SERIF}>
+          <Link href="/welcome" className="absolute left-8 top-7 text-[26px] italic" style={SERIF}>
             Kartia
           </Link>
-
-          <div className="absolute inset-x-8 bottom-8">
-            <p className="text-[44px] font-light leading-[1.05] tracking-[-0.02em]" style={SERIF}>
-              Une carte. <em>Tout le campus.</em>
-            </p>
-            <p className="mt-2 text-sm text-white/60">Présence, points, paiements et accès, au même endroit.</p>
-          </div>
+          <p className="absolute inset-x-8 bottom-8 text-[44px] font-light leading-[1.05] tracking-[-0.02em]" style={SERIF}>
+            Une carte. <em>Tout le campus.</em>
+          </p>
         </section>
 
-        {/* form panel */}
-        <section className="flex min-w-0 items-center justify-center px-6 py-10 sm:px-10 sm:py-12 lg:px-12">
-          <div className="w-full min-w-0 max-w-[22rem]">
-            <div className="mb-8 animate-fade-in-up">
-              <Link href="/welcome" className="mb-6 inline-block text-2xl italic text-white lg:hidden" style={SERIF}>
-                Kartia
-              </Link>
-              <h1 className="text-[2.75rem] font-light leading-none tracking-[-0.02em] text-white" style={SERIF}>
-                Connexion
-              </h1>
-              <p className="mt-3 text-sm leading-6 text-white/55">Retrouvez vos points, votre carte et votre campus.</p>
-            </div>
+        {/* formulaire */}
+        <section className="flex min-h-dvh items-center justify-center px-6 py-10 sm:px-10 lg:min-h-0 lg:px-12">
+          <div className="w-full max-w-sm animate-rise">
+            <Link href="/welcome" className="mb-10 inline-block text-3xl italic lg:hidden" style={SERIF}>
+              Kartia
+            </Link>
 
-            {/* TODO : connexion via Google/Apple non implémentée côté backend */}
-            <div className="grid grid-cols-2 gap-3 animate-fade-in-up" style={{ animationDelay: "100ms" }}>
-              <SocialButton icon={<GoogleIcon />} label="Google" disabled />
-              <SocialButton icon={<AppleIcon />} label="Apple" disabled />
-            </div>
+            <h1 className="mb-8 text-5xl font-light leading-none tracking-[-0.02em]" style={SERIF}>
+              Connexion
+            </h1>
 
-            <div className="my-6 flex items-center gap-3 animate-fade-in-up" style={{ animationDelay: "200ms" }}>
-              <div className="h-px flex-1 bg-white/15" />
-              <span className="text-xs font-medium uppercase tracking-[0.16em] text-white/40">ou</span>
-              <div className="h-px flex-1 bg-white/15" />
-            </div>
+            {SHOW_SOCIAL && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <SocialButton icon={<GoogleIcon />} label="Google" />
+                  <SocialButton icon={<AppleIcon />} label="Apple" />
+                </div>
+                <div className="my-6 flex items-center gap-3 text-xs uppercase tracking-widest text-zinc-400 dark:text-white/40">
+                  <span className="h-px flex-1 bg-zinc-200 dark:bg-white/15" />
+                  ou
+                  <span className="h-px flex-1 bg-zinc-200 dark:bg-white/15" />
+                </div>
+              </>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Email */}
-              <div className="animate-fade-in-up" style={{ animationDelay: "300ms" }}>
-                <label htmlFor="email" className="mb-2 block text-sm font-medium text-white/85">
-                  Adresse e-mail
-                </label>
-                <div className="group relative">
-                  <Mail
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-4 top-1/2 h-[1.15rem] w-[1.15rem] -translate-y-1/2 text-white/45 transition-colors group-focus-within:text-white"
-                  />
-                  <input
-                    id="email"
-                    name="email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder="votre@email.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={submitting}
-                    className={`${INPUT} pl-12 pr-4`}
-                  />
-                </div>
+              <div className="space-y-2">
+                <label htmlFor="email" className={LABEL}>E-mail</label>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  inputMode="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={submitting}
+                  className={INPUT}
+                />
               </div>
 
-              {/* Mot de passe */}
-              <div className="animate-fade-in-up" style={{ animationDelay: "400ms" }}>
-                <label htmlFor="password" className="mb-2 block text-sm font-medium text-white/85">
-                  Mot de passe
-                </label>
-                <div className="group relative">
-                  <Lock
-                    aria-hidden="true"
-                    className="pointer-events-none absolute left-4 top-1/2 h-[1.15rem] w-[1.15rem] -translate-y-1/2 text-white/45 transition-colors group-focus-within:text-white"
-                  />
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between">
+                  <label htmlFor="password" className={LABEL}>Mot de passe</label>
+                  <Link href="/auth/forgot-password" className={LINK}>Oublié ?</Link>
+                </div>
+                <div className="relative">
                   <input
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
                     required
                     autoComplete="current-password"
-                    placeholder="Votre mot de passe"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={submitting}
-                    className={`${INPUT} pl-12 pr-12`}
+                    className={`${INPUT} pr-24`}
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword((value) => !value)}
-                    aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                    onClick={() => setShowPassword((v) => !v)}
                     aria-pressed={showPassword}
-                    className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-white/50 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="absolute right-1.5 top-1/2 h-9 -translate-y-1/2 rounded-lg px-3 text-sm font-medium text-zinc-500 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900 dark:text-white/60 dark:hover:text-white dark:focus-visible:ring-white"
                   >
-                    {showPassword ? <EyeOff className="h-[1.15rem] w-[1.15rem]" /> : <Eye className="h-[1.15rem] w-[1.15rem]" />}
+                    {showPassword ? "Masquer" : "Afficher"}
                   </button>
                 </div>
               </div>
 
-              <div className="-mt-2 text-right animate-fade-in-up" style={{ animationDelay: "500ms" }}>
-                <Link
-                  href="/auth/forgot-password"
-                  className="rounded text-sm font-medium text-white/60 underline-offset-4 transition-colors hover:text-white hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                >
-                  Mot de passe oublié ?
-                </Link>
-              </div>
-
               {error && (
-                <div
+                <p
                   ref={errorRef}
                   role="alert"
-                  className="rounded-xl border border-white/30 bg-white/[0.08] px-4 py-3 text-sm leading-6 text-white animate-shake"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-400/30 dark:bg-red-500/10 dark:text-red-300"
                 >
                   {error}
-                </div>
+                </p>
               )}
 
-              <div className="pt-1 animate-fade-in-up" style={{ animationDelay: "600ms" }}>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="group relative isolate flex h-[52px] w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-full border border-white bg-white px-5 text-[15px] font-semibold text-black transition-colors duration-300 hover:text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 -z-10 translate-y-full bg-black transition-transform duration-500 ease-out group-hover:translate-y-0 group-disabled:translate-y-full"
-                  />
-                  {submitting ? (
-                    <>
-                      <Loader2 className="h-[1.15rem] w-[1.15rem] animate-spin" />
-                      Connexion en cours...
-                    </>
-                  ) : (
-                    <>
-                      Se connecter
-                      <ArrowRight className="h-[1.15rem] w-[1.15rem] transition-transform duration-300 group-hover:translate-x-1" />
-                    </>
-                  )}
-                </button>
-              </div>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="h-12 w-full rounded-full bg-zinc-900 text-base font-semibold text-white transition hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-zinc-900/25 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black dark:hover:bg-zinc-200 dark:focus-visible:ring-white/30"
+              >
+                {submitting ? "Connexion…" : "Se connecter"}
+              </button>
             </form>
 
-            <div className="mt-8 border-t border-white/15 pt-6 animate-fade-in-up" style={{ animationDelay: "700ms" }}>
-              <p className="text-center text-sm leading-6 text-white/55">Vous n&apos;avez pas encore de compte ?</p>
-              <Link
-                href="/register"
-                className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-full border border-white/25 px-5 text-sm font-semibold text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/20"
-              >
+            <p className="mt-8 text-center text-sm text-zinc-500 dark:text-white/55">
+              Pas de compte ?{" "}
+              <Link href="/register" className="font-semibold text-zinc-900 underline-offset-4 hover:underline dark:text-white">
                 Créer un compte
-                <ArrowRight className="h-4 w-4" />
               </Link>
-            </div>
+            </p>
           </div>
         </section>
       </div>
 
       <style jsx>{`
-        @keyframes fade-in-up {
-          from { opacity: 0; transform: translateY(20px); }
+        @keyframes rise {
+          from { opacity: 0; transform: translateY(16px); }
           to { opacity: 1; transform: translateY(0); }
         }
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          20% { transform: translateX(-8px); }
-          40% { transform: translateX(6px); }
-          60% { transform: translateX(-4px); }
-          80% { transform: translateX(2px); }
-        }
-        .animate-fade-in-up {
-          animation: fade-in-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
-          opacity: 0;
-        }
-        .animate-shake {
-          animation: shake 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-        }
+        .animate-rise { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
         @media (prefers-reduced-motion: reduce) {
-          .animate-fade-in-up, .animate-shake {
-            animation: none !important;
-            opacity: 1;
-          }
+          .animate-rise { animation: none; }
         }
       `}</style>
     </main>
   );
 }
 
-function SocialButton({ icon, label, disabled = false }: { icon: ReactNode; label: string; disabled?: boolean }) {
+function SocialButton({ icon, label }: { icon: ReactNode; label: string }) {
   return (
     <button
       type="button"
-      disabled={disabled}
-      className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/20 bg-white/[0.05] text-sm font-medium text-white transition-all duration-300 hover:-translate-y-0.5 hover:border-white hover:bg-white hover:text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/20 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0 disabled:hover:border-white/20 disabled:hover:bg-white/[0.05] disabled:hover:text-white"
+      className="flex h-12 items-center justify-center gap-2 rounded-full border border-zinc-300 text-sm font-medium transition hover:bg-zinc-900 hover:text-white dark:border-white/20 dark:hover:bg-white dark:hover:text-black"
     >
       {icon}
       {label}
@@ -335,7 +257,6 @@ function SocialButton({ icon, label, disabled = false }: { icon: ReactNode; labe
   );
 }
 
-/* Both icons use currentColor so they stay white, black or gray with the rest of the page. */
 function GoogleIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
