@@ -124,7 +124,7 @@ export default function LoginForm() {
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/40" />
 
           <div className="relative z-10 px-8 text-center">
-            <Link href="/welcome" className="mb-6 inline-block text-[26px] italic" style={SERIF}>
+            <Link href="/" className="mb-6 inline-block text-[26px] italic" style={SERIF}>
               Kartia
             </Link>
             <p className="text-[44px] font-light leading-[1.05] tracking-[-0.02em]" style={SERIF}>
