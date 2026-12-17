@@ -9,13 +9,25 @@ export function initWelcomeEffects(): () => void {
         var rm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
         /* pedestal glass layers */
-        for (var i = 1; i <= 10; i++) { var d = document.createElement('div'); d.className = 'disk l'; d.style.transform = 'translateZ(' + (-i * 2.6) + 'px)'; $('ped').insertBefore(d, $('ped').firstChild) }
-        (function () { var q = $('lq'), n = 11, r = 7, o = ''; for (var y = 0; y < n; y++)for (var x = 0; x < n; x++) { r = (r * 9301 + 49297) % 233280; var fz = (x < 3 && y < 3) || (x > n - 4 && y < 3) || (x < 3 && y > n - 4); o += '<i' + ((fz || r / 233280 > .5) ? ' class="on"' : '') + '></i>' } q.innerHTML = o })();
+        var pedEl = $('ped');
+        if (pedEl) {
+          for (var i = 1; i <= 10; i++) { var d = document.createElement('div'); d.className = 'disk l'; d.style.transform = 'translateZ(' + (-i * 2.6) + 'px)'; pedEl.insertBefore(d, pedEl.firstChild) }
+        }
+        var lqEl = $('lq');
+        if (lqEl) {
+          (function () { var q = lqEl, n = 11, r = 7, o = ''; for (var y = 0; y < n; y++)for (var x = 0; x < n; x++) { r = (r * 9301 + 49297) % 233280; var fz = (x < 3 && y < 3) || (x > n - 4 && y < 3) || (x < 3 && y > n - 4); o += '<i' + ((fz || r / 233280 > .5) ? ' class="on"' : '') + '></i>' } q.innerHTML = o })();
+        }
         /* reflection clone */
-        var rc = scene.cloneNode(true); rc.removeAttribute('id'); rc.removeAttribute('tabindex'); rc.removeAttribute('role'); rc.removeAttribute('aria-label'); rc.style.cssText = 'pointer-events:none'; $('ri').appendChild(rc); var rcard = rc.querySelector('.card');
+        var riEl = $('ri');
+        if (scene && riEl) {
+          var rc = scene.cloneNode(true); rc.removeAttribute('id'); rc.removeAttribute('tabindex'); rc.removeAttribute('role'); rc.removeAttribute('aria-label'); rc.style.cssText = 'pointer-events:none'; riEl.appendChild(rc); var rcard = rc.querySelector('.card');
+        }
         /* marquee */
-        var ev = 'Présence +50|Hackathon +300|Certificat +120|Bus −5|Buvette −15|Store|Projet +120|Club +80'.split('|'), m = '';
-        for (var j = 0; j < 2; j++)ev.forEach(function (e) { m += '<span>' + e + '</span>' }); $('mq').innerHTML = m + m;
+        var mqEl = $('mq');
+        if (mqEl) {
+          var ev = 'Présence +50|Hackathon +300|Certificat +120|Bus −5|Buvette −15|Store|Projet +120|Club +80'.split('|'), m = '';
+          for (var j = 0; j < 2; j++)ev.forEach(function (e) { m += '<span>' + e + '</span>' }); mqEl.innerHTML = m + m;
+        }
         /* cursor light and magnets */
         addEventListener('pointermove', function (e) { root.style.setProperty('--mx', e.clientX + 'px'); root.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); root.style.setProperty('--my', e.clientY + 'px') });
         document.querySelectorAll('.mag').forEach(function (b) { b.addEventListener('pointermove', function (e) { var r = b.getBoundingClientRect(); b.style.transform = 'translate(' + ((e.clientX - r.left - r.width / 2) * .18) + 'px,' + ((e.clientY - r.top - r.height / 2) * .3) + 'px)' }); b.addEventListener('pointerleave', function () { b.style.transform = '' }) });
@@ -24,10 +36,14 @@ export function initWelcomeEffects(): () => void {
         document.querySelectorAll('.rv').forEach(function (e) { io.observe(e) });
         /* card motion */
         var ry = rm ? 0 : -540, rx = -6, tRy = 0, face = 0, idle = 0, flipT = 0, drag = null, vis = true, last = performance.now(), born = last + 1500; idle = -2;
-        new IntersectionObserver(function (e) { vis = e[0].isIntersecting }).observe(stage);
+        if (stage) new IntersectionObserver(function (e) { vis = e[0].isIntersecting }).observe(stage);
+        var rcard = null;
+        if (scene && riEl) {
+          var rc = scene.cloneNode(true); rc.removeAttribute('id'); rc.removeAttribute('tabindex'); rc.removeAttribute('role'); rc.removeAttribute('aria-label'); rc.style.cssText = 'pointer-events:none'; riEl.appendChild(rc); rcard = rc.querySelector('.card');
+        }
         function loop(now) { if (disposed) return;
           var dt = Math.min(.1, (now - last) / 1000); last = now;
-          if (vis && !document.hidden) {
+          if (vis && !document.hidden && card && rcard) {
             if (!drag) {
               idle += dt; var auto = !rm && idle > 3;
               if (auto) { flipT += dt; if (flipT > 7) { flipT = 0; face += 180 } }
@@ -41,25 +57,27 @@ export function initWelcomeEffects(): () => void {
           requestAnimationFrame(loop)
         }
         requestAnimationFrame(loop);
-        scene.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; scene.setPointerCapture(e.pointerId); idle = 0 });
-        scene.addEventListener('pointermove', function (e) { if (!drag) return; ry += (e.clientX - drag.x) * .6; rx = Math.max(-35, Math.min(25, rx - (e.clientY - drag.y) * .3)); drag = { x: e.clientX, y: e.clientY }; idle = 0 });
-        function end() { if (drag) { drag = null; face = Math.round(ry / 180) * 180; flipT = 0 } }
-        scene.addEventListener('pointerup', end); scene.addEventListener('pointercancel', end);
-        scene.addEventListener('keydown', function (e) { var m = { ArrowLeft: -25, ArrowRight: 25 }[e.key]; if (m) { e.preventDefault(); face = Math.round((ry + m) / 180) * 180; idle = 0 } });
+        if (scene) {
+          scene.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; scene.setPointerCapture(e.pointerId); idle = 0 });
+          scene.addEventListener('pointermove', function (e) { if (!drag) return; ry += (e.clientX - drag.x) * .6; rx = Math.max(-35, Math.min(25, rx - (e.clientY - drag.y) * .3)); drag = { x: e.clientX, y: e.clientY }; idle = 0 });
+          function end() { if (drag) { drag = null; face = Math.round(ry / 180) * 180; flipT = 0 } }
+          scene.addEventListener('pointerup', end); scene.addEventListener('pointercancel', end);
+          scene.addEventListener('keydown', function (e) { var m = { ArrowLeft: -25, ArrowRight: 25 }[e.key]; if (m) { e.preventDefault(); face = Math.round((ry + m) / 180) * 180; idle = 0 } });
+        }
         document.querySelectorAll('.call').forEach(function (b) { b.onclick = function () { var f = +b.dataset.f; idle = 0; flipT = 0; face = Math.round((ry - f * 180) / 360) * 360 + f * 180 } });
-        var DS = { b: { band: '#1c3263', call: 'Photo holographique' }, g: { band: '#4a1a55', call: 'Photo holographique' }, o: { band: '#111', call: 'Identité de l’étudiant' } }, SRC = {};
-        ['b', 'g', 'o'].forEach(function (k) { SRC[k] = document.querySelector('#card .i' + k).src });
-        document.querySelectorAll('#pick button').forEach(function (b) { b.firstChild.src = SRC[b.dataset.k] });
+        var DS = { b: { band: '#1c3263', call: 'Photo holographique' }, g: { band: '#4a1a55', call: 'Photo holographique' }, o: { band: '#111', call: 'Identité de l\'étudiant' } }, SRC = {};
+        ['b', 'g', 'o'].forEach(function (k) { var el = document.querySelector('#card .i' + k); if (el) SRC[k] = el.src });
+        document.querySelectorAll('#pick button').forEach(function (b) { if (b.firstChild && SRC[b.dataset.k]) b.firstChild.src = SRC[b.dataset.k] });
         function setD(k, anim) {
-          var land = k == 'o'; $('top').classList.toggle('land', land);
+          var topEl = $('top'); if (topEl) topEl.classList.toggle('land', k == 'o');
           ['b', 'g', 'o'].forEach(function (x) { document.querySelectorAll('.i' + x).forEach(function (i) { i.classList.toggle('off', x != k) }) });
           document.querySelectorAll('.card').forEach(function (c) { c.style.setProperty('--band', DS[k].band) });
           document.querySelectorAll('#pick button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.k == k) });
-          document.querySelectorAll('.call')[0].textContent = DS[k].call;
+          var callEl = document.querySelectorAll('.call')[0]; if (callEl) callEl.textContent = DS[k].call;
           var ot = ['b', 'g', 'o'].filter(function (x) { return x != k });
-          document.querySelectorAll('.ghost').forEach(function (g, i) { g.dataset.k = ot[i]; g.firstChild.src = SRC[ot[i]]; g.classList.toggle('ls', ot[i] == 'o') });
+          document.querySelectorAll('.ghost').forEach(function (g, i) { if (g.firstChild && SRC[ot[i]]) { g.dataset.k = ot[i]; g.firstChild.src = SRC[ot[i]]; g.classList.toggle('ls', ot[i] == 'o') } });
           if (anim) { face = Math.round(ry / 360) * 360; idle = 0; flipT = 0 }
-          if (anim && !rm) [scene, rc].forEach(function (s) { s.animate([{ opacity: 0, filter: 'blur(14px) brightness(3)', transform: 'scale(.82)' }, { opacity: 1, filter: 'blur(0) brightness(1)', transform: 'scale(1)' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' }) })
+          if (anim && !rm && scene && rcard) [scene, rcard].forEach(function (s) { s.animate([{ opacity: 0, filter: 'blur(14px) brightness(3)', transform: 'scale(.82)' }, { opacity: 1, filter: 'blur(0) brightness(1)', transform: 'scale(1)' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' }) })
         }
         document.querySelectorAll('#pick button,.ghost').forEach(function (b) { b.onclick = function () { setD(b.dataset.k, true) } });
         setD('b', false);
@@ -72,43 +90,57 @@ export function initWelcomeEffects(): () => void {
         function roll(id, to) {
           var a = shown[id], t0 = performance.now(); (function s(n) {
             var p = Math.min(1, (n - t0) / 600), e = 1 - Math.pow(1 - p, 3), v = a + (to - a) * e;
-            $(id).textContent = f(v); if (id == 'bal') document.querySelectorAll('.bbv').forEach(function (x) { x.textContent = f(v) + ' pts' }); if (p < 1) requestAnimationFrame(s); else shown[id] = to
+            var el = $(id); if (el) el.textContent = f(v);
+            if (id == 'bal') document.querySelectorAll('.bbv').forEach(function (x) { x.textContent = f(v) + ' pts' });
+            if (p < 1) requestAnimationFrame(s); else shown[id] = to
           })(t0)
         }
         function chip(t, g) {
           if (rm) return; var c = document.createElement('div'); c.className = 'chip ' + (g ? 'g' : 'r'); c.textContent = t;
           var w = parseFloat(getComputedStyle(stage).getPropertyValue('--w')) || 250, s = Math.random() < .5 ? -1 : 1;
-          c.style.left = 'calc(50% + ' + (s * (w / 2 + 30 + Math.random() * 50)) + 'px - ' + (s < 0 ? '110' : '0') + 'px)'; $('chips').appendChild(c); c.onanimationend = function () { c.remove() }
+          var chipsEl = $('chips');
+          if (chipsEl) { c.style.left = 'calc(50% + ' + (s * (w / 2 + 30 + Math.random() * 50)) + 'px - ' + (s < 0 ? '110' : '0') + 'px)'; chipsEl.appendChild(c); c.onanimationend = function () { c.remove() } }
         }
         function log(t, d) { hist.unshift([t, d]); if (hist.length > 6) hist.pop() }
         function draw() {
-          roll('bal', bal); roll('mer', mer); $('lvl').textContent = mer >= 2000 ? 'Or' : mer >= 1500 ? 'Argent' : 'Bronze';
-          $('hist').innerHTML = hist.map(function (h, i) { return '<li' + (i ? ' style="animation:none"' : '') + '><span>' + h[0] + '</span><b class="' + (h[1] >= 0 ? 'pos' : 'neg') + '">' + (h[1] > 0 ? '+' : '') + h[1] + '</b></li>' }).join('');
+          var balEl = $('bal'), merEl = $('mer'), lvlEl = $('lvl'), histEl = $('hist');
+          if (balEl) roll('bal', bal); if (merEl) roll('mer', mer);
+          if (lvlEl) lvlEl.textContent = mer >= 2000 ? 'Or' : mer >= 1500 ? 'Argent' : 'Bronze';
+          if (histEl) histEl.innerHTML = hist.map(function (h, i) { return '<li' + (i ? ' style="animation:none"' : '') + '><span>' + h[0] + '</span><b class="' + (h[1] >= 0 ? 'pos' : 'neg') + '">' + (h[1] > 0 ? '+' : '') + h[1] + '</b></li>' }).join('');
           const storeButtons = document.querySelectorAll('#store button');
           items.forEach((item, i) => { if (storeButtons[i]) storeButtons[i].disabled = bal < item[1] })
         }
-        function say(t) { $('msg').textContent = t }
-        rs.forEach(function (r) {
-          var b = document.createElement('button'); b.textContent = r[0]; b.className = r[1] > 0 ? 'g' : r[1] < 0 ? 'r' : '';
-          b.onclick = function () {
-            var d = r[1], nb = Math.max(0, bal + d); d = nb - bal; bal = nb; mer = Math.max(0, mer + r[1]); log(r[0].replace(/ [+-]?\d+$/, ''), d); say(''); draw();
-            chip((r[1] >= 0 ? '+' : '') + r[1] + ' ' + r[0].split(' ')[0], r[1] >= 0)
-          }; $('rules').appendChild(b)
-        });
-        pays.forEach(function (p) {
-          var b = document.createElement('button'); b.textContent = p[0]; b.onclick = function () {
-            if (bal < p[1]) { say('Solde insuffisant'); return } bal -= p[1]; log(p[2], -p[1]); say('Paiement validé : ' + p[2]); draw(); chip('-' + p[1] + ' ' + p[2], false)
-          }; $('pay').appendChild(b)
-        });
-        items.forEach(function (it) {
-          var b = document.createElement('button'); b.innerHTML = it[0] + '<small>' + f(it[1]) + ' pts</small>'; b.onclick = function () {
-            if (bal < it[1]) return; bal -= it[1]; log('Store : ' + it[0], -it[1]); say('Acheté : ' + it[0]); draw(); chip('-' + it[1] + ' Store', false)
-          }; $('store').appendChild(b)
-        });
+        function say(t) { var msgEl = $('msg'); if (msgEl) msgEl.textContent = t }
+        var rulesEl = $('rules');
+        if (rulesEl) {
+          rs.forEach(function (r) {
+            var b = document.createElement('button'); b.textContent = r[0]; b.className = r[1] > 0 ? 'g' : r[1] < 0 ? 'r' : '';
+            b.onclick = function () {
+              var d = r[1], nb = Math.max(0, bal + d); d = nb - bal; bal = nb; mer = Math.max(0, mer + r[1]); log(r[0].replace(/ [+-]?\d+$/, ''), d); say(''); draw();
+              chip((r[1] >= 0 ? '+' : '') + r[1] + ' ' + r[0].split(' ')[0], r[1] >= 0)
+            }; rulesEl.appendChild(b)
+          });
+        }
+        var payEl = $('pay');
+        if (payEl) {
+          pays.forEach(function (p) {
+            var b = document.createElement('button'); b.textContent = p[0]; b.onclick = function () {
+              if (bal < p[1]) { say('Solde insuffisant'); return } bal -= p[1]; log(p[2], -p[1]); say('Paiement validé : ' + p[2]); draw(); chip('-' + p[1] + ' ' + p[2], false)
+            }; payEl.appendChild(b)
+          });
+        }
+        var storeEl = $('store');
+        if (storeEl) {
+          items.forEach(function (it) {
+            var b = document.createElement('button'); b.innerHTML = it[0] + '<small>' + f(it[1]) + ' pts</small>'; b.onclick = function () {
+              if (bal < it[1]) return; bal -= it[1]; log('Store : ' + it[0], -it[1]); say('Acheté : ' + it[0]); draw(); chip('-' + it[1] + ' Store', false)
+            }; storeEl.appendChild(b)
+          });
+        }
         draw();
         (function () {
-          if (rm) return; var cv = $('fx'), c = cv.getContext('2d'), hero = $('top'); cv.width = hero.clientWidth; cv.height = hero.clientHeight;
-          var rr = document.querySelector('.rise').getBoundingClientRect(), hr = hero.getBoundingClientRect(), cx = rr.left + rr.width / 2 - hr.left, cy = rr.top + rr.height / 2 - hr.top, P = [];
+          if (rm) return; var cv = $('fx'); if (!cv) return; var c = cv.getContext('2d'), hero = $('top'); if (!hero) return; cv.width = hero.clientWidth; cv.height = hero.clientHeight;
+          var riseEl = document.querySelector('.rise'); if (!riseEl) return; var rr = riseEl.getBoundingClientRect(), hr = hero.getBoundingClientRect(), cx = rr.left + rr.width / 2 - hr.left, cy = rr.top + rr.height / 2 - hr.top, P = [];
           for (var i = 0; i < 110; i++)P.push({ a: Math.random() * 6.283, r: 260 + Math.random() * 420, s: (Math.random() < .5 ? -1 : 1) * (1.5 + Math.random() * 2.5), z: .8 + Math.random() * 1.8, d: Math.random() * .5 });
           var t0 = performance.now(); (function d(n) {
             var t = (n - t0) / 1000; c.clearRect(0, 0, cv.width, cv.height); if (t > 4.2) return;
@@ -124,7 +156,12 @@ export function initWelcomeEffects(): () => void {
         })();
         if (!rm) chipTimer = setInterval(function () { if (vis && !document.hidden) { var e = [['+50 Présence', 1], ['-3 Retard 5 min', 0], ['+300 Hackathon', 1], ['+120 Certificat', 1]][Math.floor(Math.random() * 4)]; chip(e[0], e[1]) } }, 2600);
   };
-  run();
+  // Defer run() to next tick to allow React components to hydrate
+  if (typeof requestAnimationFrame !== 'undefined') {
+    requestAnimationFrame(run);
+  } else {
+    setTimeout(run, 0);
+  }
   return () => {
     disposed = true;
     if (chipTimer) clearInterval(chipTimer);
