@@ -1,0 +1,15 @@
+.hero nav .nav-actions { display: flex; align-items: center; gap: 10px; }
+
+.hero nav .btn.btn-login {
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  box-shadow: none;
+}
+
+.hero nav .btn:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+
+@media (max-width: 600px) {
+  .hero nav .nav-actions { gap: 6px; }
+  .hero nav .nav-actions .btn { padding-inline: 12px; font-size: 13px; white-space: nowrap; }
+}
