@@ -5,10 +5,10 @@ export const navLinks = [
 ] as const;
 
 export const cardDesigns = [
-  { key: "m", name: "Matte Black", color: "#171717", className: "im" },
-  { key: "c", name: "Ceramic White", color: "#e9e6df", className: "ic" },
-  { key: "s", name: "Sky Blue", color: "#78c9f5", className: "is" },
-  { key: "a", name: "Acid Lime", color: "#c7ef45", className: "ia" },
+  { key: "m", name: "Matte Black", color: "#171717", src: "/images/kartia-matte-black.jpeg", className: "im" },
+  { key: "c", name: "Ceramic White", color: "#e9e6df", src: "/images/kartia-ceramic-white.jpeg", className: "ic" },
+  { key: "s", name: "Sky Blue", color: "#78c9f5", src: "/images/kartia-sky-blue.jpeg", className: "is" },
+  { key: "a", name: "Acid Lime", color: "#c7ef45", src: "/images/kartia-acid-lime.jpeg", className: "ia" },
 ] as const;
 
 export const callouts = [
