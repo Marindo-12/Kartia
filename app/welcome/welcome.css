@@ -131,10 +131,22 @@
     }
 
     .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font: 400 26px "Newsreader";
       font-style: italic;
+      line-height: 1;
       text-decoration: none;
       color: #fff
+    }
+
+    .logo img {
+      display: block;
+      width: 42px;
+      height: 28px;
+      object-fit: contain;
+      flex: 0 0 auto
     }
 
     .links {

@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Image from "next/image";
 import { initWelcomeEffects } from "@/lib/welcome-effects";
 import { initNfcShowcase } from "@/lib/nfc-showcase";
 import "./welcome/welcome.css";
@@ -74,7 +75,7 @@ function CardShowcase() {
 function Hero() {
   return (
     <header className="hero" id="top">
-      <nav><a className="logo" href="#top">Kartia</a><div className="links"><a href="#demo"><span>Démo</span><span>Démo</span></a><a href="#why"><span>Pourquoi</span><span>Pourquoi</span></a><a href="#nfc"><span>NFC</span><span>NFC</span></a></div><a className="btn mag" href="#contact">Demander une démo</a></nav>
+      <nav><a className="logo" href="#top"><Image alt="" height={1024} priority src="/images/logo.png" width={1536} />Kartia</a><div className="links"><a href="#demo"><span>Démo</span><span>Démo</span></a><a href="#why"><span>Pourquoi</span><span>Pourquoi</span></a><a href="#nfc"><span>NFC</span><span>NFC</span></a></div><a className="btn mag" href="#contact">Demander une démo</a></nav>
       <h1 className="sr">Kartia, une carte pour toute la vie du campus</h1>
       <CardShowcase />
       <canvas id="fx" aria-hidden="true" />
