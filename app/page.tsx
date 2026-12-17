@@ -6,6 +6,7 @@ import DemoSection from "@/components/welcome/demo/DemoSection";
 import Hero from "@/components/welcome/hero/Hero";
 import Marquee from "@/components/welcome/Marquee";
 import NfcSection from "@/components/welcome/nfc/NfcSection";
+import SolveTransition from "@/components/welcome/SolveTransition";
 import WelcomeEffects from "@/components/welcome/WelcomeEffects";
 import "./welcome/welcome.css";
 
@@ -21,6 +22,7 @@ export default function WelcomePage() {
       <Marquee />
       <main>
         <DemoSection />
+        <SolveTransition />
         <BenefitsSection />
         <NfcSection />
         <ContactSection />
