@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { cardDesigns } from "@/data/welcome";
 
 export default function DesignPicker() {
@@ -5,8 +6,8 @@ export default function DesignPicker() {
     <div className="ctl">
       <div aria-label="Design de la carte" className="pick" id="pick" role="group">
         {cardDesigns.map((design, index) => (
-          <button key={design.key} aria-label={`Design ${design.name}`} aria-pressed={index === 0} data-k={design.key} title={design.name} type="button">
-            <img alt="" />
+          <button key={design.key} aria-label={`Design ${design.name}`} aria-pressed={index === 0} data-k={design.key} title={design.name} style={{ "--card-color": design.color } as CSSProperties} type="button">
+            <span aria-hidden="true" />
           </button>
         ))}
       </div>

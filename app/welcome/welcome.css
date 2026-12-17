@@ -1,4 +1,4 @@
-﻿@import url("https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=DM+Sans:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=DM+Sans:wght@400;500;700&display=swap");
 
 :root {
       --ink: #f4f4f4;
@@ -545,6 +545,46 @@
     .front img.off {
       display: none
     }
+
+    .card-art {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      padding: 8%;
+      background: radial-gradient(ellipse at 18% 85%, color-mix(in srgb, var(--card-color), transparent 70%), transparent 55%), linear-gradient(145deg, color-mix(in srgb, var(--card-color), white 13%), var(--card-color) 48%, color-mix(in srgb, var(--card-color), black 38%));
+      color: color-mix(in srgb, var(--card-color), white 92%);
+      font-family: "DM Sans", sans-serif;
+    }
+
+    .card-art.off { display: none }
+
+    .card-art::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 20%, rgba(255,255,255,.16) 48%, transparent 67%);
+      pointer-events: none;
+    }
+
+    .card-art-head { display: flex; justify-content: space-between; align-items: flex-start; font-weight: 800; letter-spacing: .08em }
+    .card-art-head span:first-child { font-size: calc(var(--w)*.09); letter-spacing: -.05em }
+    .card-art-head span:last-child { text-align: right; font-size: calc(var(--w)*.035); line-height: 1.35 }
+    .card-art-chip { position: absolute; left: 9%; top: 39%; width: 27%; aspect-ratio: 1.28; border: 1px solid rgba(255,255,255,.72); border-radius: 18%; background: linear-gradient(135deg, #f7edc9, #a9a28e 48%, #eee4c2); box-shadow: inset 0 0 0 2px rgba(0,0,0,.12), 0 4px 15px #0003; display: grid; grid-template-columns: 1fr 1fr; padding: 12%; gap: 2px }
+    .card-art-chip i { border: 1px solid #655f53; border-radius: 4px }
+    .card-art-footer { position: absolute; left: 9%; right: 9%; bottom: 11%; display: flex; flex-direction: column; gap: 8px; font-size: calc(var(--w)*.035); letter-spacing: .12em }
+    .card-art-footer span:last-child { font-size: calc(var(--w)*.06); letter-spacing: .18em }
+    .card-art-contactless { position: absolute; right: 9%; bottom: 10%; font-size: calc(var(--w)*.11); transform: rotate(90deg); letter-spacing: -.3em }
+
+    .student-back { display: block; background: color-mix(in srgb, var(--band), white 57%); color: #101010; font-family: "DM Sans", sans-serif; }
+    .student-back-band { position: absolute; inset: 7% 0 auto; height: 15%; background: #090909; }
+    .student-back-content { position: absolute; top: 34%; left: 9%; right: 7%; display: flex; align-items: center; gap: 8%; }
+    .student-back-qr { flex: 0 0 28%; aspect-ratio: 1; display: grid; grid-template-columns: repeat(11, 1fr); background: #fff; padding: 5%; }
+    .student-back-qr i { background: #fff; }
+    .student-back-qr i.on { background: #050505; }
+    .student-back-identity { min-width: 0; display: flex; flex-direction: column; gap: .18em; font-size: calc(var(--w)*.034); line-height: 1.35; white-space: nowrap; }
+    .student-back-identity strong { font-size: 1.7em; }
+    .student-back-footer { position: absolute; bottom: 9%; left: 9%; right: 8%; display: flex; justify-content: space-between; gap: 3%; font-size: calc(var(--w)*.024); white-space: nowrap; }
+    .student-back-footer span:last-child { text-align: right; }
 
     .mono .front img {
       filter: grayscale(1)
@@ -1168,10 +1208,12 @@
       transition: transform .4s cubic-bezier(.2, .8, .2, 1), opacity .3s, border-color .3s
     }
 
-    .pick button img {
+    .pick button span {
+      display: block;
+      width: 100%;
       height: 100%;
-      width: auto;
-      display: block
+      background: linear-gradient(145deg, color-mix(in srgb, var(--card-color), white 18%), var(--card-color) 55%, color-mix(in srgb, var(--card-color), black 32%));
+      border-radius: 5px
     }
 
     .pick button:hover {
@@ -1196,7 +1238,8 @@
       z-index: 1
     }
 
-    .ghost img {
+    .ghost img,
+    .ghost > span {
       display: block;
       height: calc(var(--w)*.85);
       width: auto;
@@ -1243,12 +1286,7 @@
       }
     }
 
-    .lb {
-      display: block;
-      background: #0a0a0a;
-      color: #eee;
-      font-size: calc(var(--cw)*.021)
-    }
+    .lb { display: none }
 
     .lb .wv {
       position: absolute;
@@ -1341,10 +1379,7 @@
       color: #d8bf84
     }
 
-    .hero:not(.land) .lb,
-    .hero.land .pb {
-      display: none
-    }
+    .student-back { display: block }
 
     .gear {
       display: grid;

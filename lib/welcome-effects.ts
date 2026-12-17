@@ -65,22 +65,21 @@ export function initWelcomeEffects(): () => void {
           scene.addEventListener('keydown', function (e) { var m = { ArrowLeft: -25, ArrowRight: 25 }[e.key]; if (m) { e.preventDefault(); face = Math.round((ry + m) / 180) * 180; idle = 0 } });
         }
         document.querySelectorAll('.call').forEach(function (b) { b.onclick = function () { var f = +b.dataset.f; idle = 0; flipT = 0; face = Math.round((ry - f * 180) / 360) * 360 + f * 180 } });
-        var DS = { b: { band: '#1c3263', call: 'Photo holographique' }, g: { band: '#4a1a55', call: 'Photo holographique' }, o: { band: '#111', call: 'Identité de l\'étudiant' } }, SRC = {};
-        ['b', 'g', 'o'].forEach(function (k) { var el = document.querySelector('#card .i' + k); if (el) SRC[k] = el.src });
-        document.querySelectorAll('#pick button').forEach(function (b) { if (b.firstChild && SRC[b.dataset.k]) b.firstChild.src = SRC[b.dataset.k] });
+        var designs = Array.from(document.querySelectorAll('#card .card-art')).map(function (art) { return { key: art.className.match(/i([a-z])/)[1], color: getComputedStyle(art).getPropertyValue('--card-color').trim() } });
+        var DS = { m: { band: '#171717', call: 'Carte Matte Black' }, c: { band: '#e9e6df', call: 'Carte Ceramic White' }, s: { band: '#78c9f5', call: 'Carte Sky Blue' }, a: { band: '#c7ef45', call: 'Carte Acid Lime' } };
         function setD(k, anim) {
-          var topEl = $('top'); if (topEl) topEl.classList.toggle('land', k == 'o');
-          ['b', 'g', 'o'].forEach(function (x) { document.querySelectorAll('.i' + x).forEach(function (i) { i.classList.toggle('off', x != k) }) });
+          if (!DS[k]) return;
+          var topEl = $('top'); if (topEl) topEl.classList.toggle('land', false);
+          designs.forEach(function (design) { document.querySelectorAll('.i' + design.key).forEach(function (i) { i.classList.toggle('off', design.key != k) }) });
           document.querySelectorAll('.card').forEach(function (c) { c.style.setProperty('--band', DS[k].band) });
           document.querySelectorAll('#pick button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.k == k) });
           var callEl = document.querySelectorAll('.call')[0]; if (callEl) callEl.textContent = DS[k].call;
-          var ot = ['b', 'g', 'o'].filter(function (x) { return x != k });
-          document.querySelectorAll('.ghost').forEach(function (g, i) { if (g.firstChild && SRC[ot[i]]) { g.dataset.k = ot[i]; g.firstChild.src = SRC[ot[i]]; g.classList.toggle('ls', ot[i] == 'o') } });
+          document.querySelectorAll('.ghost').forEach(function (g) { var other = designs.find(function (design) { return design.key == g.dataset.k }); if (other && g.firstChild) g.firstChild.style.background = 'linear-gradient(145deg,' + other.color + ',#111)' });
           if (anim) { face = Math.round(ry / 360) * 360; idle = 0; flipT = 0 }
           if (anim && !rm && scene && rcard) [scene, rcard].forEach(function (s) { s.animate([{ opacity: 0, filter: 'blur(14px) brightness(3)', transform: 'scale(.82)' }, { opacity: 1, filter: 'blur(0) brightness(1)', transform: 'scale(1)' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' }) })
         }
         document.querySelectorAll('#pick button,.ghost').forEach(function (b) { b.onclick = function () { setD(b.dataset.k, true) } });
-        setD('b', false);
+        setD(designs[0].key, false);
         /* demo */
         var rs = [['Présence +50', 50], ['Retard 5 à 10 min -3', -3], ['Retard 11 à 20 min -6', -6], ['Retard 21 à 30 min -10', -10], ['Absence -20', -20], ['Absence justifiée 0', 0], ['Projet noté +120', 120], ['Hackathon 1re place +300', 300]];
         var pays = [['Bus -5', 5, 'Bus'], ['Buvette -15', 15, 'Buvette']];
