@@ -51,7 +51,7 @@ export default function LoginForm() {
     }
   }, [error]);
 
-  // La grille de points s'illumine autour du curseur
+  // La grille de points s'illumine autour du curseur (sur le fond uniquement)
   function handlePointerMove(e: PointerEvent<HTMLElement>) {
     const el = rootRef.current;
     if (!el) return;
@@ -90,7 +90,7 @@ export default function LoginForm() {
       className="relative flex min-h-dvh w-full items-center justify-center overflow-hidden bg-white text-zinc-900 dark:bg-black dark:text-white lg:bg-zinc-100 lg:p-10 lg:dark:bg-black"
       style={{ "--mx": "50%", "--my": "30%" } as CSSProperties}
     >
-      {/* grille de points (écrans larges uniquement) */}
+      {/* grille de points (écrans larges uniquement) - en arrière-plan, ne bloque pas les clics */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden text-zinc-900 sm:block dark:text-white"
@@ -106,7 +106,7 @@ export default function LoginForm() {
       <div className="relative grid w-full lg:max-w-5xl lg:grid-cols-[1.05fr_1fr] lg:overflow-hidden lg:rounded-3xl lg:border lg:border-zinc-200 lg:bg-white lg:shadow-2xl lg:shadow-black/10 lg:dark:border-white/15 lg:dark:bg-zinc-950 lg:dark:shadow-white/10">
 
         {/* panneau vidéo (desktop) : toujours sombre, quel que soit le thème */}
-        <section className="relative hidden min-h-[640px] overflow-hidden bg-zinc-900 text-white lg:block">
+        <section className="relative hidden min-h-[640px] overflow-hidden bg-zinc-900 text-white lg:block lg:flex lg:items-center lg:justify-center">
           <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,#2a2a2a,#050505_72%)]" />
           <video
             ref={videoRef}
@@ -119,17 +119,18 @@ export default function LoginForm() {
             preload="auto"
             onCanPlay={() => setVideoReady(true)}
           >
-            <source src="/videos/kartia-login.webm" type="video/webm" />
-            <source src="/videos/kartia-login.mp4" type="video/mp4" />
+            <source src="/videos/kartia.mp4" type="video/mp4" />
           </video>
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/40" />
 
-          <Link href="/welcome" className="absolute left-8 top-7 text-[26px] italic" style={SERIF}>
-            Kartia
-          </Link>
-          <p className="absolute inset-x-8 bottom-8 text-[44px] font-light leading-[1.05] tracking-[-0.02em]" style={SERIF}>
-            Une carte. <em>Tout le campus.</em>
-          </p>
+          <div className="relative z-10 px-8 text-center">
+            <Link href="/welcome" className="mb-6 inline-block text-[26px] italic" style={SERIF}>
+              Kartia
+            </Link>
+            <p className="text-[44px] font-light leading-[1.05] tracking-[-0.02em]" style={SERIF}>
+              Une carte. <em>Tout le campus.</em>
+            </p>
+          </div>
         </section>
 
         {/* formulaire */}
