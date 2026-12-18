@@ -1155,14 +1155,27 @@
     }
 
     /* ---------- 5. Picker (replaces BOTH old .pick blocks + earlier .ctl block) ---------- */
-    .ctl { position: absolute; left: 0; right: 0; bottom: 30px; z-index: 6; text-align: center; pointer-events: none; }
+    .ctl { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 10; text-align: right; pointer-events: none; }
     .ctl .pick, .ctl .hint { pointer-events: auto; }
-    .ctl .pick { display: flex; gap: 10px; margin: 0 auto; padding: 10px 14px; width: fit-content; border-radius: 20px; border: 1px solid #333; background: rgba(255,255,255,.05); backdrop-filter: blur(8px); }
+    .ctl .pick { position: relative; isolation: isolate; display: flex; gap: 10px; margin: 0 0 0 auto; padding: 10px 14px; width: fit-content; border-radius: 20px; border: 1px solid rgba(190, 226, 255, .4); background: linear-gradient(140deg, rgba(227, 243, 255, .16), rgba(111, 155, 190, .1)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 12px 36px rgba(0, 0, 0, .48), 0 0 28px rgba(119, 190, 255, .12); backdrop-filter: blur(18px) saturate(135%); -webkit-backdrop-filter: blur(18px) saturate(135%); }
+    .ctl .pick::before, .ctl .pick::after { content: ""; position: absolute; inset: -5px; border-radius: inherit; pointer-events: none; z-index: -1; }
+    .ctl .pick::before { background: conic-gradient(from 0deg, transparent 0deg 42deg, rgba(140, 212, 255, .25) 62deg, rgba(235, 250, 255, .9) 78deg, rgba(130, 200, 255, .18) 96deg, transparent 120deg 245deg, rgba(180, 230, 255, .45) 270deg, transparent 300deg); filter: blur(7px); opacity: .8; animation: ice-ring 9s linear infinite; }
+    .ctl .pick::after { inset: -8px; background: radial-gradient(circle at 8% 20%, rgba(218, 243, 255, .85) 1px, transparent 2px), radial-gradient(circle at 34% 0%, rgba(139, 203, 255, .75) 1px, transparent 2px), radial-gradient(circle at 67% 100%, rgba(207, 240, 255, .8) 1px, transparent 2px), radial-gradient(circle at 96% 72%, rgba(139, 203, 255, .72) 1px, transparent 2px), radial-gradient(ellipse at 50% 50%, rgba(144, 206, 255, .1), transparent 70%); opacity: .8; animation: ice-frost 5s ease-in-out infinite alternate; }
     .ctl .pick button { position: relative; display: block; width: 34px; height: 54px; padding: 0; border: 1.5px solid #3a3a3a; border-radius: 8px; background: transparent; color: inherit; overflow: visible; opacity: .7; cursor: pointer; transition: transform .4s cubic-bezier(.2,.8,.2,1), opacity .3s, border-color .3s; }
     .ctl .pick button::before { content: ""; position: absolute; inset: -7px; }      /* larger hit area */
     .ctl .pick button span { display: block; width: 100%; height: 100%; border-radius: 6px; pointer-events: none; background: linear-gradient(160deg, rgba(255,255,255,.3), transparent 45%, rgba(0,0,0,.25)), var(--card-color); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
     .ctl .pick button:hover { opacity: 1; transform: translateY(-6px) rotate(-3deg); }
-    .ctl .pick button[aria-pressed="true"] { opacity: 1; border-color: #fff; background: transparent; color: inherit; transform: translateY(-3px); }
+    .ctl .pick button[aria-pressed="true"] { opacity: 1; border-color: rgba(228, 247, 255, .95); box-shadow: 0 0 0 1px rgba(154, 216, 255, .5), 0 0 16px rgba(143, 208, 255, .28); background: transparent; color: inherit; transform: translateY(-3px); }
+    .ctl .pick button:focus-visible { outline: 2px solid #dff5ff; outline-offset: 4px; }
+    .ctl .hint { margin: 9px 0 0; color: rgba(220, 237, 250, .72); font-size: 11px; text-shadow: 0 1px 8px #000; }
+    @keyframes ice-ring { to { transform: rotate(360deg); } }
+    @keyframes ice-frost { to { transform: translateY(-3px); opacity: .55; } }
+
+    @media (max-width: 620px) {
+      .ctl { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+      .ctl .pick { gap: 7px; padding: 8px 10px; }
+      .ctl .pick button { width: 31px; height: 48px; }
+    }
 
     /* ---------- 6. Ghost cards left/right of the hero ---------- */
     .stage .ghost > span { display: block; position: relative; height: calc(var(--w)*.85); width: auto; aspect-ratio: 1/1.62; border-radius: 10px; background: linear-gradient(160deg, rgba(255,255,255,.25), transparent 40%, rgba(0,0,0,.25)), var(--card-color); filter: grayscale(.4); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25), 0 20px 50px rgba(0,0,0,.6); }
