@@ -1155,7 +1155,7 @@
     }
 
     /* ---------- 5. Picker (replaces BOTH old .pick blocks + earlier .ctl block) ---------- */
-    .ctl { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 10; text-align: right; pointer-events: none; }
+    .ctl { position: absolute; right: max(20px, env(safe-area-inset-right)); bottom: max(110px, env(safe-area-inset-bottom)); z-index: 10; text-align: right; pointer-events: none; }
     .ctl .pick, .ctl .hint { pointer-events: auto; }
     .ctl .pick { position: relative; isolation: isolate; display: flex; gap: 10px; margin: 0 0 0 auto; padding: 10px 14px; width: fit-content; border-radius: 20px; border: 1px solid rgba(190, 226, 255, .4); background: linear-gradient(140deg, rgba(227, 243, 255, .16), rgba(111, 155, 190, .1)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 12px 36px rgba(0, 0, 0, .48), 0 0 28px rgba(119, 190, 255, .12); backdrop-filter: blur(18px) saturate(135%); -webkit-backdrop-filter: blur(18px) saturate(135%); }
     .ctl .pick::before, .ctl .pick::after { content: ""; position: absolute; inset: -5px; border-radius: inherit; pointer-events: none; z-index: -1; }
@@ -1172,7 +1172,7 @@
     @keyframes ice-frost { to { transform: translateY(-3px); opacity: .55; } }
 
     @media (max-width: 620px) {
-      .ctl { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); }
+      .ctl { right: max(14px, env(safe-area-inset-right)); bottom: max(80px, env(safe-area-inset-bottom)); }
       .ctl .pick { gap: 7px; padding: 8px 10px; }
       .ctl .pick button { width: 31px; height: 48px; }
     }
