@@ -514,7 +514,7 @@
       width: 100%;
       height: 100%;
       transform-style: preserve-3d;
-      transform: rotateX(8deg) rotateY(-18deg) rotateZ(4deg);
+      transform: rotateX(6deg) rotateY(16deg) rotateZ(-4deg);
       --sh: 50
     }
 
@@ -548,25 +548,27 @@
     }
 
     .card-art {
-      position: absolute;
-      inset: 0;
-      overflow: hidden;
-      background: var(--card-color);
-    }
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
 
     .card-art.off { display: none }
 
     .card-art img {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: calc(100% * 1.586);
-      height: calc(100% / 1.586);
-      transform: translate(-50%, -50%) rotate(90deg);
-      object-fit: cover;
-      pointer-events: none;
-      user-select: none;
-    }
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  /* before rotation: width = frame height, height = frame width */
+  width: calc(var(--h) );          /* if --h isn't available here, use calc(100% * 1.62) */
+  height: calc(var(--h) / 1.62);
+  max-width: none;                  /* <- the key fix, cancels Tailwind's max-width:100% */
+  max-height: none;
+  transform: translate(-50%, -50%) rotate(90deg);
+  object-fit: cover;
+  pointer-events: none;
+}
 
     .student-back { display: block; background: color-mix(in srgb, var(--band), white 57%); color: #101010; font-family: "DM Sans", sans-serif; }
     .student-back-band { position: absolute; inset: 7% 0 auto; height: 15%; background: #090909; }
