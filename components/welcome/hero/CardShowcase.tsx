@@ -1,13 +1,13 @@
 import type { CSSProperties } from "react";
-import { callouts, cardDesigns } from "@/data/welcome";
+import { cardDesigns } from "@/data/welcome";
 import Card from "./Card";
 
 export default function CardShowcase() {
   return (
     <div className="stage" id="stage">
       <div className="halo" />
-      <button aria-label={`Choisir le design ${cardDesigns[1].name}`} className="ghost gl" data-k={cardDesigns[1].key} type="button"><span aria-hidden="true" style={{ "--card-color": cardDesigns[1].color, "--card-image": `url(${cardDesigns[1].src})` } as CSSProperties} /></button>
-      <button aria-label={`Choisir le design ${cardDesigns[2].name}`} className="ghost gr" data-k={cardDesigns[2].key} type="button"><span aria-hidden="true" style={{ "--card-color": cardDesigns[2].color, "--card-image": `url(${cardDesigns[2].src})` } as CSSProperties} /></button>
+      <button aria-label={`Choisir le design ${cardDesigns[1].name}`} className="ghost gl" data-k={cardDesigns[1].key} type="button"><span aria-hidden="true" style={{ "--card-color": cardDesigns[1].color } as CSSProperties} /></button>
+      <button aria-label={`Choisir le design ${cardDesigns[2].name}`} className="ghost gr" data-k={cardDesigns[2].key} type="button"><span aria-hidden="true" style={{ "--card-color": cardDesigns[2].color } as CSSProperties} /></button>
       <i className="orb" />
       <i className="orb o2" />
       <i className="rip rp" style={{ animationDelay: "4s" }} />
@@ -29,11 +29,6 @@ export default function CardShowcase() {
         </div>
         <div className="refl"><div className="ri" id="ri" /></div>
       </div>
-      {callouts.map(({ side, face, y, label }) => (
-        <button key={label} className={`call ${side}`} data-f={face} style={{ "--y": y } as CSSProperties}>
-          {label}
-        </button>
-      ))}
     </div>
   );
 }

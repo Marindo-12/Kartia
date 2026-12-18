@@ -9,6 +9,7 @@ import NfcSection from "@/components/welcome/nfc/NfcSection";
 import SolveTransition from "@/components/welcome/SolveTransition";
 import WelcomeEffects from "@/components/welcome/WelcomeEffects";
 import "./welcome/welcome.css";
+import "./welcome/kartia-card.css";
 
 export const metadata: Metadata = {
   title: "Kartia, une carte pour toute la vie du campus",

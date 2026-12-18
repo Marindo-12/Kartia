@@ -1,0 +1,69 @@
+.ka {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  container-type: size;
+  background: linear-gradient(160deg, rgba(255,255,255,.22), transparent 38%, rgba(0,0,0,.16)), var(--card-color);
+  color: var(--ka-ink);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.28), inset 0 1.5px 0 rgba(255,255,255,.65), inset 0 -2px 4px rgba(0,0,0,.28);
+  --ka-ink: #111;
+  --ka-c1: #e4e7e9;
+  --ka-c2: #8f979d;
+  --ka-eh: rgba(255,255,255,.5);
+  --ka-el: rgba(0,0,0,.18);
+}
+
+.ka.im { --ka-ink: #f4f4f4; --ka-c1: #cfd3d6; --ka-c2: #7d858b; --ka-eh: rgba(255,255,255,.18); --ka-el: rgba(0,0,0,.8); }
+.ka.ic { --ka-ink: #111; --ka-c1: #e3e6e8; --ka-c2: #98a0a6; --ka-eh: rgba(255,255,255,.8); --ka-el: rgba(0,0,0,.15); }
+.ka.is { --ka-ink: #0a1d30; --ka-c1: #e6e9eb; --ka-c2: #9aa3a9; }
+
+.ka::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .4;
+  mix-blend-mode: multiply;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85 .9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 -.15'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), repeating-linear-gradient(90deg,rgba(0,0,0,.05) 0 1px,transparent 1px 3px);
+}
+
+.ka::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: soft-light;
+  background: radial-gradient(circle at var(--mx,30%) var(--my,12%),rgba(255,255,255,.4),transparent 52%), linear-gradient(112deg,transparent 40%,rgba(255,255,255,.3) 50%,transparent 60%);
+  background-size: 100% 100%,300% 100%;
+  background-position: 0 0,var(--sx,50%) 0;
+  background-repeat: no-repeat;
+}
+
+.ka-art {
+  --u: calc(100cqw / 300);
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 100cqh;
+  height: 100cqw;
+  transform: translate(-50%,-50%) rotate(90deg);
+}
+
+.ka-logo { position: absolute; left: calc(30 * var(--u)); top: calc(24 * var(--u)); font-weight: 900; font-size: calc(50 * var(--u)); letter-spacing: -.055em; line-height: 1; text-shadow: 0 1px 0 var(--ka-eh),0 -.5px 0 var(--ka-el); }
+.ka-school { position: absolute; right: calc(30 * var(--u)); top: calc(28 * var(--u)); text-align: right; font-weight: 800; font-size: calc(25 * var(--u)); letter-spacing: -.02em; line-height: 1; text-shadow: 0 1px 0 var(--ka-eh),0 -.5px 0 var(--ka-el); }
+.ka-school small { display: block; margin-top: calc(5 * var(--u)); font-size: calc(11 * var(--u)); font-weight: 500; letter-spacing: .01em; }
+.ka-chip { position: absolute; left: calc(34 * var(--u)); top: calc(116 * var(--u)); width: calc(64 * var(--u)); height: calc(49 * var(--u)); overflow: hidden; border-radius: calc(9 * var(--u)); background: radial-gradient(circle at 30% 25%,rgba(255,255,255,.55),transparent 55%),linear-gradient(135deg,var(--ka-c1),var(--ka-c2) 55%,var(--ka-c1)); box-shadow: inset 0 0 0 1px rgba(0,0,0,.3),0 1px 1px rgba(0,0,0,.3); }
+.ka-chip i { position: absolute; background: rgba(0,0,0,.3); }
+.ka-chip i:nth-child(1),.ka-chip i:nth-child(2) { left: 0; right: 0; height: 1.5px; }
+.ka-chip i:nth-child(1) { top: 33%; }
+.ka-chip i:nth-child(2) { bottom: 33%; }
+.ka-chip i:nth-child(3),.ka-chip i:nth-child(4) { top: 0; bottom: 0; width: 1.5px; }
+.ka-chip i:nth-child(3) { left: 33%; }
+.ka-chip i:nth-child(4) { right: 33%; }
+.ka-chip i:nth-child(5) { inset: 33%; border: 1.5px solid rgba(0,0,0,.3); border-radius: 3px; background: none; }
+.ka-num { position: absolute; left: calc(34 * var(--u)); bottom: calc(28 * var(--u)); font-size: calc(15 * var(--u)); font-weight: 700; letter-spacing: .16em; text-shadow: 0 1px 0 var(--ka-eh),0 -1px 0 var(--ka-el); }
+.ka-seal { position: absolute; right: calc(24 * var(--u)); bottom: calc(18 * var(--u)); width: calc(70 * var(--u)); height: calc(70 * var(--u)); overflow: visible; }
+.ka-seal text { font-size: 9.4px; font-weight: 800; fill: currentColor; letter-spacing: .04em; }
+.ka-ring { fill: none; stroke: currentColor; stroke-width: .8; opacity: .35; }
+.ka-nfc { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }

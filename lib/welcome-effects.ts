@@ -52,7 +52,9 @@ export function initWelcomeEffects(): () => void {
               rx += (-6 + (auto ? 3 * Math.sin(now / 2300) : 0) - rx) * k
             }
             var t = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)', s = (50 + 45 * Math.sin(ry * Math.PI / 180)).toFixed(1);
-            card.style.transform = t; rcard.style.transform = t; card.style.setProperty('--sh', s); rcard.style.setProperty('--sh', s)
+            card.style.transform = t; rcard.style.transform = t; card.style.setProperty('--sh', s); rcard.style.setProperty('--sh', s);
+            var glossPosition = Math.max(0, Math.min(100, 50 - ry * 1.8)) + '%';
+            card.style.setProperty('--sx', glossPosition); rcard.style.setProperty('--sx', glossPosition)
           }
           requestAnimationFrame(loop)
         }
@@ -65,7 +67,7 @@ export function initWelcomeEffects(): () => void {
           scene.addEventListener('keydown', function (e) { var m = { ArrowLeft: -25, ArrowRight: 25 }[e.key]; if (m) { e.preventDefault(); face = Math.round((ry + m) / 180) * 180; idle = 0 } });
         }
         document.querySelectorAll('.call').forEach(function (b) { b.onclick = function () { var f = +b.dataset.f; idle = 0; flipT = 0; face = Math.round((ry - f * 180) / 360) * 360 + f * 180 } });
-        var designs = Array.from(document.querySelectorAll('#card .card-art')).map(function (art) { return { key: art.className.match(/i([a-z])/)[1], color: getComputedStyle(art).getPropertyValue('--card-color').trim(), src: art.querySelector('img').src } });
+        var designs = Array.from(document.querySelectorAll('#card .card-art')).map(function (art) { return { key: art.className.match(/i([a-z])/)[1], color: getComputedStyle(art).getPropertyValue('--card-color').trim() } });
         var DS = { m: { band: '#171717', call: 'Carte Matte Black' }, c: { band: '#e9e6df', call: 'Carte Ceramic White' }, s: { band: '#78c9f5', call: 'Carte Sky Blue' }, a: { band: '#c7ef45', call: 'Carte Acid Lime' } };
         function setD(k, anim) {
           if (!DS[k]) return;
@@ -74,7 +76,6 @@ export function initWelcomeEffects(): () => void {
           document.querySelectorAll('.card').forEach(function (c) { c.style.setProperty('--band', DS[k].band) });
           document.querySelectorAll('#pick button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.k == k) });
           var callEl = document.querySelectorAll('.call')[0]; if (callEl) callEl.textContent = DS[k].call;
-          document.querySelectorAll('.ghost').forEach(function (g) { var other = designs.find(function (design) { return design.key == g.dataset.k }); if (other && g.firstChild) g.firstChild.style.backgroundImage = 'url(' + other.src + ')' });
           if (anim) { face = Math.round(ry / 360) * 360; idle = 0; flipT = 0 }
           if (anim && !rm && scene && rcard) [scene, rcard].forEach(function (s) { s.animate([{ opacity: 0, filter: 'blur(14px) brightness(3)', transform: 'scale(.82)' }, { opacity: 1, filter: 'blur(0) brightness(1)', transform: 'scale(1)' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' }) })
         }
