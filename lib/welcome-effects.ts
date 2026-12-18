@@ -15,7 +15,18 @@ export function initWelcomeEffects(): () => void {
         }
         var lqEl = $('lq');
         if (lqEl) {
-          (function () { var q = lqEl, n = 11, r = 7, o = ''; for (var y = 0; y < n; y++)for (var x = 0; x < n; x++) { r = (r * 9301 + 49297) % 233280; var fz = (x < 3 && y < 3) || (x > n - 4 && y < 3) || (x < 3 && y > n - 4); o += '<i' + ((fz || r / 233280 > .5) ? ' class="on"' : '') + '></i>' } q.innerHTML = o })();
+          (function () {
+            var q = lqEl, n = 21, r = 7, o = '';
+            for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+              r = (r * 9301 + 49297) % 233280;
+              var fx = x < 7 ? x : x >= n - 7 ? x - (n - 7) : -1;
+              var fy = y < 7 ? y : y >= n - 7 ? y - (n - 7) : -1;
+              var finder = fx >= 0 && fy >= 0 && (fx === 0 || fx === 6 || fy === 0 || fy === 6 || (fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4));
+              var on = fx >= 0 && fy >= 0 ? finder : r / 233280 > .5;
+              o += '<i' + (on ? ' class="on"' : '') + '></i>';
+            }
+            q.innerHTML = o;
+          })();
         }
         /* reflection clone */
         var riEl = $('ri');
