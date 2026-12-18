@@ -14,6 +14,9 @@
   --ka-el: rgba(0,0,0,.18);
 }
 
+.face { border-radius: calc(var(--w) * .09); }
+.side { border-radius: calc(var(--w) * .06); overflow: hidden; }
+
 .ka.im { --ka-ink: #f4f4f4; --ka-c1: #cfd3d6; --ka-c2: #7d858b; --ka-eh: rgba(255,255,255,.18); --ka-el: rgba(0,0,0,.8); }
 .ka.ic { --ka-ink: #111; --ka-c1: #e3e6e8; --ka-c2: #98a0a6; --ka-eh: rgba(255,255,255,.8); --ka-el: rgba(0,0,0,.15); }
 .ka.is { --ka-ink: #0a1d30; --ka-c1: #e6e9eb; --ka-c2: #9aa3a9; }
