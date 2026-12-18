@@ -58,6 +58,7 @@ export default function HeroStory({ children }: { children: ReactNode }) {
           const now = Number(gsap.getProperty(scene, "y")) || 0;
           return window.innerHeight * (mobile ? 0.36 : 0.5) - (r.top + r.height / 2) + now;
         };
+        const rightX = () => mobile ? 0 : window.innerWidth * 0.16;
 
         gsap.set(scene, { rotationZ: 7, y: 0, scale: 1 });
         gsap.set(card, { "--srx": "6deg", "--sry": "16deg" });
@@ -95,7 +96,7 @@ export default function HeroStory({ children }: { children: ReactNode }) {
         tl
           /* 1. le hero s'efface, la vraie carte descend au centre de l'écran vide */
           .to(fade, { autoAlpha: 0, duration: 0.8, ease: "power1.out" }, 0)
-          .to(scene, { y: centerY, scale: 1.08, duration: TRAVEL }, 0)
+          .to(scene, { x: rightX, y: centerY, scale: 1.08, duration: TRAVEL }, 0)
           .to(card, { "--sry": "-28deg", "--srx": "8deg", duration: TRAVEL }, 0)
           /* 2. elle se décompose */
           .to(layers, { z: (i: number) => -(i + 1) * gap(), duration: SPLIT }, TRAVEL)
