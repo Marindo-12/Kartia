@@ -56,7 +56,7 @@ export default function HeroStory({ children }: { children: ReactNode }) {
         const centerY = () => {
           const r = scene.getBoundingClientRect();
           const now = Number(gsap.getProperty(scene, "y")) || 0;
-          return window.innerHeight * (mobile ? 0.36 : 0.57) - (r.top + r.height / 2) + now;
+          return window.innerHeight * (mobile ? 0.5 : 0.57) - (r.top + r.height / 2) + now;
         };
         const rightX = () => mobile ? 0 : window.innerWidth * 0.16;
 
