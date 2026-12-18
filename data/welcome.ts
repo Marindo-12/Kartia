@@ -11,12 +11,6 @@ export const cardDesigns = [
   { key: "a", name: "Acid Lime", color: "#c7ef45", className: "ia" },
 ] as const;
 
-export const benefits = [
-  { number: "01", title: "Étudiants", body: "Chaque effort est visible et récompensé. Les points paient de vrais services sur le campus." },
-  { number: "02", title: "Écoles", body: "Moins de retards, un seul système pour la présence, la buvette, le bus et le store." },
-  { number: "03", title: "Entreprises", body: "Des défis avec prix selon le classement et un vivier de talents vérifiés, avec consentement." },
-] as const;
-
 export const nfcFinishes = [
   { key: "o", label: "Original", background: "linear-gradient(90deg,#fff 50%,#111 50%)" },
   { key: "n", label: "Noir", background: "#0b0b0b" },
