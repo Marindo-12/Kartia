@@ -129,9 +129,6 @@ export default function HeroStory({ children }: { children: ReactNode }) {
     <div className="story" ref={root}>
       {children}
       <div className="xv-copy">
-        <p className="xv-kicker">À L’INTÉRIEUR</p>
-        <h2>Bien plus qu’une carte. <em>Une identité intelligente.</em></h2>
-        <p className="xv-lead">Cinq couches, une seule carte. Fais défiler pour voir ce qu’elle cache.</p>
         <ol className="xv-steps">
           {STEPS.map((s, i) => (
             <li key={s.key} className={`xv-step${active === i ? " on" : ""}`}>
