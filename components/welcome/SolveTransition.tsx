@@ -274,10 +274,12 @@ export default function SolveTransition() {
   return (
     <section
       ref={sectionRef}
-      className="relative h-screen w-full overflow-hidden bg-black"
+      className="relative h-screen w-full overflow-hidden bg-transparent"
     >
-      {/* Background - Dark version */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.08),transparent_70%)]" />
+      {/* Transparent background - lets page background show through */}
+
+      {/* Hover radial gradient effect like .sp/.pnl cards */}
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(260px_at_center,rgba(255,255,255,0.06),transparent_70%)] opacity-0 hover:opacity-100 transition-opacity duration-700" aria-hidden="true" />
 
       {/* Main horizontal area */}
       <div className="relative flex h-full w-full items-center">

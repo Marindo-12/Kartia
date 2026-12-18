@@ -514,6 +514,7 @@
       width: 100%;
       height: 100%;
       transform-style: preserve-3d;
+      transform: rotateX(8deg) rotateY(-18deg) rotateZ(4deg);
       --sh: 50
     }
 
@@ -556,10 +557,13 @@
     .card-art.off { display: none }
 
     .card-art img {
-      width: 100%;
-      height: 100%;
-      display: block;
-      object-fit: fill;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: calc(100% * 1.586);
+      height: calc(100% / 1.586);
+      transform: translate(-50%, -50%) rotate(90deg);
+      object-fit: cover;
       pointer-events: none;
       user-select: none;
     }
