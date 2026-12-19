@@ -32,7 +32,7 @@
       overflow-x: hidden
     }
 
-    .grid {
+    .dotgrid {
       position: fixed;
       inset: 0;
       z-index: 0;
@@ -44,7 +44,6 @@
 
     main,
     header,
-    footer,
     section {
       position: relative;
       z-index: 1
@@ -118,7 +117,7 @@
       color: #000
     }
 
-    nav {
+    .hero nav {
       position: absolute;
       left: 4vw;
       right: 4vw;
@@ -1790,13 +1789,6 @@
     .cta h2 {
       margin: 0 auto 22px;
       max-width: 14ch
-    }
-
-    footer {
-      text-align: center;
-      color: #666;
-      font-size: 14px;
-      padding: 0 0 40px
     }
 
     @media(prefers-reduced-motion:reduce) {

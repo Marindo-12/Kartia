@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 export default function WelcomePage() {
   return (
     <>
-      <div className="grid" />
+      <div className="dotgrid" />
       <HeroStory><Hero /></HeroStory> 
       <Marquee />
       <main>
