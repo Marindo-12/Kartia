@@ -96,12 +96,15 @@ export default function SiteFooter() {
     let height = 0;
     let dpr = 1;
 
+    // Use non-null assertion since we know canvasEl exists after the early return
+    const canvas = canvasEl;
+
     function resize() {
       dpr = window.devicePixelRatio || 1;
-      width = canvasEl.offsetWidth;
-      height = canvasEl.offsetHeight;
-      canvasEl.width = width * dpr;
-      canvasEl.height = height * dpr;
+      width = canvas.offsetWidth;
+      height = canvas.offsetHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
       ctx.scale(dpr, dpr);
       generateWindLines();
     }
