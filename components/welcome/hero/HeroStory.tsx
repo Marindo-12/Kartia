@@ -130,10 +130,16 @@ export default function HeroStory({ children }: { children: ReactNode }) {
     return () => {
       mounted = false;
       cancelAnimationFrame(refreshFrame);
-      mm.revert();
+      // Revert GSAP context first (kills tweens, timelines, ScrollTriggers created within)
       ctx.revert();
+      // Revert matchMedia contexts
+      mm.revert();
+      // Defensive: kill any remaining ScrollTriggers attached to this story
       ScrollTrigger.getAll().forEach((trigger) => {
-        if (trigger.trigger === story || story.contains(trigger.trigger as Node)) trigger.kill();
+        const t = trigger.trigger;
+        if (t === story || (t instanceof Node && story.contains(t))) {
+          trigger.kill();
+        }
       });
     };
   }, []);
