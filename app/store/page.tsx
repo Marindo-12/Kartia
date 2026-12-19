@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { StoreProductList } from "@/components/StoreProductList";
 import { getUserBalance } from "@/lib/meritScore";
+import { StudentShell, StudentPageHeading } from "@/components/student/StudentShell";
+import { StudentStoreGrid } from "@/components/student/StudentStoreGrid";
 
 interface SessionUser {
   id: string;
@@ -35,10 +37,18 @@ export default async function StorePage() {
     where: {
       stock: { gt: 0 },
       moderationStatus: "APPROVED",
+      ...(user.role === "STUDENT" ? { sellerId: { not: userId } } : {}),
     },
     include: { seller: true },
     orderBy: { createdAt: "desc" },
   });
+
+  if (user.role === "STUDENT") {
+    return <StudentShell active="/store" name={user.name} email={user.email} points={balanceData.points}>
+      <StudentPageHeading eyebrow="Vie du campus" title="Campus store" description="Découvrez les produits et services réellement proposés par les vendeurs autorisés du campus." action={<div className="student-balance-chip"><span>Solde disponible</span><strong>{new Intl.NumberFormat("fr-FR").format(balanceData.points)} pts</strong></div>} />
+      <StudentStoreGrid products={products} balance={balanceData.points} />
+    </StudentShell>;
+  }
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">

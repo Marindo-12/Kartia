@@ -9,5 +9,5 @@ export default async function MissionsPage() {
   const actor = session.user as { id: string; role?: string };
   if (actor.role !== "STUDENT") redirect("/dashboard");
   const missions = await getStudentMissions(actor.id);
-  return <MissionsClient initialMissions={missions} />;
+  return <MissionsClient initialMissions={missions} name={session.user.name ?? "Étudiant"} email={session.user.email ?? ""} />;
 }

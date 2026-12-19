@@ -1,11 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 export function LeaderboardOptIn({ enabled, canOptIn = true }: { enabled: boolean; canOptIn?: boolean }) {
   const [optedIn, setOptedIn] = useState(enabled);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const router = useRouter();
 
   async function toggle() {
     setBusy(true); setError("");
@@ -17,7 +19,7 @@ export function LeaderboardOptIn({ enabled, canOptIn = true }: { enabled: boolea
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not update preference");
       setOptedIn(result.preference.leaderboardOptIn);
-      window.location.reload();
+      router.refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not update preference"); }
     finally { setBusy(false); }
   }
