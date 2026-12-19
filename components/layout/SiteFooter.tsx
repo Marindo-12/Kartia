@@ -85,22 +85,23 @@ export default function SiteFooter() {
   const linesRef = useRef<WindLine[]>([]);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvasEl = canvasRef.current;
+    if (!canvasEl) return;
 
-    const ctx = canvas.getContext("2d", { alpha: true });
-    if (!ctx) return;
+    const context = canvasEl.getContext("2d", { alpha: true });
+    if (!context) return;
 
+    const ctx: CanvasRenderingContext2D = context;
     let width = 0;
     let height = 0;
     let dpr = 1;
 
     function resize() {
       dpr = window.devicePixelRatio || 1;
-      width = canvas.offsetWidth;
-      height = canvas.offsetHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      width = canvasEl.offsetWidth;
+      height = canvasEl.offsetHeight;
+      canvasEl.width = width * dpr;
+      canvasEl.height = height * dpr;
       ctx.scale(dpr, dpr);
       generateWindLines();
     }
