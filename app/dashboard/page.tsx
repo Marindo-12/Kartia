@@ -11,6 +11,7 @@ import { CompanyProfileConsent } from "@/components/CompanyProfileConsent";
 import { CardBlockButton } from "@/components/CardBlockButton";
 import { CardReplacementRequestButton } from "@/components/CardReplacementRequestButton";
 import { ReplacementRequestHistory } from "@/components/ReplacementRequestHistory";
+import StudentDashboard from "@/components/student/StudentDashboard";
 
 interface SessionUser {
   id: string;
@@ -27,6 +28,9 @@ export default async function DashboardPage() {
   }
 
   const userId = (session.user as SessionUser).id;
+  if ((session.user as SessionUser).role === "STUDENT") {
+    return <StudentDashboard userId={userId} />;
+  }
 
   const [user, balanceData, pendingRequests, allRequests, streak] = await Promise.all([
     prisma.user.findUnique({

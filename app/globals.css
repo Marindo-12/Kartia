@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../components/student/student.css";
 
 :root {
   --background: #000000;
