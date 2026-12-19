@@ -155,10 +155,9 @@ export function initWelcomeEffects(): () => void {
     removeEventListener('pointermove', onPointerMove);
     if (chipTimer) clearInterval(chipTimer);
     cleanups.forEach((cleanup) => cleanup());
-    // Use node.remove() instead of parentNode.removeChild() to avoid
-    // "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node"
-    // when React has already unmounted the parent.
-    ownedNodes.forEach((node) => { try { node.remove() } catch {} });
-    document.querySelectorAll(".chip").forEach((node) => { try { node.remove() } catch {} });
+    // Do NOT manually remove DOM nodes (ownedNodes, .chip, .ri .scene, #ped .disk.l).
+    // They are children of React-managed elements (hero section).
+    // React will remove them automatically when unmounting the welcome page.
+    // Manual removal causes "NotFoundError: The node to be removed is not a child of this node".
   };
 }
