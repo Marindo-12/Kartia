@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 
 type SatinProps = {
@@ -22,7 +22,11 @@ const vertexShader = `
 `;
 
 const fragmentShader = `
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
   precision highp float;
+  #else
+  precision mediump float;
+  #endif
   varying vec2 vUv;
   uniform sampler2D uImage;
   uniform vec2 uImageSize;
@@ -45,21 +49,23 @@ const fragmentShader = `
 
     vec2 point = vec2(uPointer.x, 1.0 - uPointer.y);
     vec2 delta = uv - point;
-    float radius = mix(0.42, 0.17, uGather);
+    vec2 away = normalize(delta + vec2(0.0001));
+    float radius = mix(0.45, 0.2, uGather);
     float falloff = exp(-dot(delta, delta) / (radius * radius));
     float pull = uActive * falloff;
-    vec2 direction = length(uDrag) > 0.001 ? normalize(uDrag) : normalize(delta + vec2(0.001));
-    vec2 displacement = -direction * pull * uGather * 0.085;
-    displacement += normalize(delta + vec2(0.001)) * pull * uGather * 0.025;
+
+    vec2 direction = length(uDrag) > 0.001 ? normalize(uDrag) : away;
+    vec2 displacement = -direction * pull * uGather * 0.12;
+    displacement += away * pull * uGather * 0.035;
     vec2 distorted = clamp(imageUv + displacement, 0.002, 0.998);
     vec3 color = texture2D(uImage, distorted).rgb;
 
-    float ripple = sin((length(delta) * 42.0 - uTime * 0.7) + dot(delta, direction) * 16.0);
+    float ripple = sin(length(delta) * 42.0 - uTime * 0.9 + dot(delta, direction) * 16.0);
     float folds = exp(-abs(ripple) * 2.3) * falloff * (0.18 + uActive * 0.5);
     float highlight = pow(max(0.0, 1.0 - abs(ripple)), 5.0) * falloff * uSheen;
-    float shade = 0.9 + ripple * falloff * (0.07 + uActive * 0.1);
+    float shade = 0.92 + ripple * falloff * (0.06 + uActive * 0.12);
     color *= shade;
-    color += vec3(0.95, 0.94, 1.0) * highlight * (0.18 + uActive * 0.38);
+    color += vec3(0.95, 0.94, 1.0) * highlight * (0.2 + uActive * 0.5);
     color -= vec3(0.12, 0.13, 0.17) * folds;
     gl_FragColor = vec4(color, 1.0);
   }
@@ -71,15 +77,28 @@ function createShader(gl: WebGLRenderingContext, type: number, source: string) {
   gl.shaderSource(shader, source);
   gl.compileShader(shader);
   if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.error("[Satin] shader error:", gl.getShaderInfoLog(shader));
     gl.deleteShader(shader);
     return null;
   }
   return shader;
 }
 
-export default function Satin({ src, alt, gather = 0.72, sheen = 0.8 }: SatinProps) {
+type PointerState = {
+  x: number; // cible
+  y: number;
+  dirX: number; // direction du geste (normalisée)
+  dirY: number;
+  hovering: boolean;
+  pressed: boolean;
+};
+
+export default function Satin({ src, alt, gather = 0.8, sheen = 0.8 }: SatinProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const pointerRef = useRef({ x: 0.5, y: 0.5, dx: 0, dy: 0, active: 0 });
+  const [ready, setReady] = useState(false);
+  const pointerRef = useRef<PointerState>({
+    x: 0.5, y: 0.5, dirX: 0, dirY: 0, hovering: false, pressed: false,
+  });
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -95,7 +114,10 @@ export default function Satin({ src, alt, gather = 0.72, sheen = 0.8 }: SatinPro
     gl.attachShader(program, vertex);
     gl.attachShader(program, fragment);
     gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.error("[Satin] link error:", gl.getProgramInfoLog(program));
+      return;
+    }
     gl.useProgram(program);
 
     const buffer = gl.createBuffer();
@@ -115,68 +137,97 @@ export default function Satin({ src, alt, gather = 0.72, sheen = 0.8 }: SatinPro
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
-    const uniform = (name: string) => gl.getUniformLocation(program, name);
-    const uniforms = {
-      image: uniform("uImage"), imageSize: uniform("uImageSize"), canvasSize: uniform("uCanvasSize"),
-      pointer: uniform("uPointer"), drag: uniform("uDrag"), active: uniform("uActive"),
-      gather: uniform("uGather"), sheen: uniform("uSheen"), time: uniform("uTime"),
+    const loc = (name: string) => gl.getUniformLocation(program, name);
+    const u = {
+      image: loc("uImage"), imageSize: loc("uImageSize"), canvasSize: loc("uCanvasSize"),
+      pointer: loc("uPointer"), drag: loc("uDrag"), active: loc("uActive"),
+      gather: loc("uGather"), sheen: loc("uSheen"), time: loc("uTime"),
     };
-    gl.uniform1i(uniforms.image, 0);
-    gl.uniform1f(uniforms.gather, Math.min(1, Math.max(0, gather)));
-    gl.uniform1f(uniforms.sheen, Math.min(1, Math.max(0, sheen)));
+    gl.uniform1i(u.image, 0);
+    gl.uniform1f(u.gather, Math.min(1, Math.max(0, gather)));
+    gl.uniform1f(u.sheen, Math.min(1, Math.max(0, sheen)));
 
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // état lissé (ce qui est réellement envoyé au shader)
+    const smooth = { x: 0.5, y: 0.5, dx: 0, dy: 0, active: 0 };
     let frame = 0;
+    let last = 0;
     let started = 0;
     let isVisible = false;
+
     const resize = () => {
-      const bounds = canvas.getBoundingClientRect();
+      const b = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      canvas.width = Math.max(1, Math.round(bounds.width * dpr));
-      canvas.height = Math.max(1, Math.round(bounds.height * dpr));
+      canvas.width = Math.max(1, Math.round(b.width * dpr));
+      canvas.height = Math.max(1, Math.round(b.height * dpr));
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform2f(uniforms.canvasSize, bounds.width, bounds.height);
+      gl.uniform2f(u.canvasSize, b.width, b.height);
     };
+
     const draw = (now: number) => {
       frame = 0;
       if (!image.complete || !image.naturalWidth) return;
-      if (!started) started = now;
-      gl.uniform2f(uniforms.imageSize, image.naturalWidth, image.naturalHeight);
-      const pointer = pointerRef.current;
-      gl.uniform2f(uniforms.pointer, pointer.x, pointer.y);
-      gl.uniform2f(uniforms.drag, pointer.dx, pointer.dy);
-      gl.uniform1f(uniforms.active, pointer.active);
-      gl.uniform1f(uniforms.time, (now - started) / 1000);
+      if (!started) { started = now; last = now; }
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const t = (now - started) / 1000;
+      const p = pointerRef.current;
+
+      // cible : le pointeur, ou une lente dérive quand personne n'interagit
+      const idle = !p.hovering && !p.pressed;
+      const targetX = idle ? 0.5 + (reduceMotion ? 0 : 0.2 * Math.sin(t * 0.5)) : p.x;
+      const targetY = idle ? 0.5 + (reduceMotion ? 0 : 0.14 * Math.cos(t * 0.37)) : p.y;
+      const targetActive = p.pressed ? 1 : p.hovering ? 0.38 : 0.14;
+      const targetDx = idle ? Math.cos(t * 0.5) : p.dirX;
+      const targetDy = idle ? -Math.sin(t * 0.37) : p.dirY;
+
+      const k = 1 - Math.exp(-dt * (p.pressed ? 14 : 7));
+      smooth.x += (targetX - smooth.x) * k;
+      smooth.y += (targetY - smooth.y) * k;
+      smooth.dx += (targetDx - smooth.dx) * k;
+      smooth.dy += (targetDy - smooth.dy) * k;
+      smooth.active += (targetActive - smooth.active) * (1 - Math.exp(-dt * 6));
+
+      gl.uniform2f(u.imageSize, image.naturalWidth, image.naturalHeight);
+      gl.uniform2f(u.pointer, smooth.x, smooth.y);
+      gl.uniform2f(u.drag, smooth.dx, smooth.dy);
+      gl.uniform1f(u.active, smooth.active);
+      gl.uniform1f(u.time, reduceMotion ? 0 : t);
       gl.drawArrays(gl.TRIANGLES, 0, 6);
       if (isVisible) frame = window.requestAnimationFrame(draw);
     };
+
+    const start = () => {
+      if (isVisible && !frame) frame = window.requestAnimationFrame(draw);
+    };
+
     const uploadImage = () => {
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      canvas.classList.add("is-ready");
       resize();
-      if (isVisible && !frame) frame = window.requestAnimationFrame(draw);
+      setReady(true);
+      start();
     };
+
     image.onload = uploadImage;
-    const observer = new ResizeObserver(resize);
+    const resizeObserver = new ResizeObserver(resize);
     const visibility = new IntersectionObserver(([entry]) => {
       isVisible = entry.isIntersecting;
-      if (isVisible && image.complete && image.naturalWidth && !frame) {
-        frame = window.requestAnimationFrame(draw);
-      } else if (!isVisible && frame) {
-        window.cancelAnimationFrame(frame);
-        frame = 0;
-      }
+      if (isVisible) start();
+      else if (frame) { window.cancelAnimationFrame(frame); frame = 0; }
     });
-    observer.observe(canvas);
+    resizeObserver.observe(canvas);
     visibility.observe(canvas);
     image.src = src;
     if (image.complete && image.naturalWidth) uploadImage();
 
     return () => {
       window.cancelAnimationFrame(frame);
-      observer.disconnect();
+      resizeObserver.disconnect();
       visibility.disconnect();
+      image.onload = null;
       gl.deleteTexture(texture);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
@@ -185,39 +236,77 @@ export default function Satin({ src, alt, gather = 0.72, sheen = 0.8 }: SatinPro
     };
   }, [src, gather, sheen]);
 
-  function move(event: PointerEvent<HTMLDivElement>) {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const nextX = (event.clientX - bounds.left) / bounds.width;
-    const nextY = (event.clientY - bounds.top) / bounds.height;
-    const pointer = pointerRef.current;
-    if (event.buttons) {
-      pointer.dx = nextX - pointer.x;
-      pointer.dy = nextY - pointer.y;
-      pointer.active = 1;
+  function update(event: PointerEvent<HTMLDivElement>) {
+    const b = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - b.left) / b.width;
+    const y = (event.clientY - b.top) / b.height;
+    const p = pointerRef.current;
+    const mx = x - p.x;
+    const my = y - p.y;
+    const len = Math.hypot(mx, my);
+    if (len > 0.0008) {
+      // direction du geste, lissée
+      p.dirX += (mx / len - p.dirX) * 0.3;
+      p.dirY += (my / len - p.dirY) * 0.3;
     }
-    pointer.x = nextX;
-    pointer.y = nextY;
+    p.x = x;
+    p.y = y;
+  }
+
+  function down(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const p = pointerRef.current;
+    p.pressed = true;
+    p.hovering = true;
+    p.dirX = 0;
+    p.dirY = 0;
+    update(event);
+  }
+
+  function enter(event: PointerEvent<HTMLDivElement>) {
+    pointerRef.current.hovering = true;
+    update(event);
   }
 
   function release() {
-    pointerRef.current.active = 0;
-    pointerRef.current.dx = 0;
-    pointerRef.current.dy = 0;
+    pointerRef.current.pressed = false;
+  }
+
+  function leave(event: PointerEvent<HTMLDivElement>) {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    pointerRef.current.hovering = false;
+    pointerRef.current.pressed = false;
   }
 
   return (
     <div
-      className="satin-canvas"
-      onPointerMove={move}
-      onPointerDown={(event) => { if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId); }}
+      className="relative h-full w-full cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing"
+      onPointerEnter={enter}
+      onPointerMove={update}
+      onPointerDown={down}
       onPointerUp={release}
       onPointerCancel={release}
       onLostPointerCapture={release}
+      onPointerLeave={leave}
       role="img"
       aria-label={`${alt}. Faites glisser pour plisser le tissu et déplacer ses reflets.`}
     >
-      <img className="satin-fallback" src={src} alt="" />
-      <canvas ref={canvasRef} className="satin-webgl" aria-hidden="true" />
+      {/* Image de secours : visible tant que WebGL n'est pas prêt (ou indisponible) */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        draggable={false}
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className={`absolute inset-0 h-full w-full transition-opacity duration-700 ${
+          ready ? "opacity-100" : "opacity-0"
+        }`}
+      />
     </div>
   );
 }

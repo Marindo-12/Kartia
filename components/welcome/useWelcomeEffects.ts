@@ -1,10 +1,7 @@
 import { useEffect } from "react";
 import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { initNfcShowcase } from "@/lib/nfc-showcase";
 import { initWelcomeEffects } from "@/lib/welcome-effects";
-
-gsap.registerPlugin(ScrollTrigger);
 
 export function useWelcomeEffects() {
   useEffect(() => {
@@ -22,7 +19,10 @@ export function useWelcomeEffects() {
     let dragStartRx = 0;
     let dragStartRy = 0;
     let autoRotate = true;
-    let lastAutoTime = 0;
+    let disposed = false;
+    const resumeTimers = new Set<ReturnType<typeof setTimeout>>();
+    const pickerCleanups: Array<() => void> = [];
+    const designTweens: gsap.core.Tween[] = [];
     const scene = document.getElementById("scene");
     const card = document.getElementById("card");
     const rcard = document.querySelector(".ri .scene .card") as HTMLElement | null;
@@ -49,7 +49,11 @@ export function useWelcomeEffects() {
 
     // Auto-rotate animation (subtle idle motion)
     const autoRotateLoop = () => {
-      if (!autoRotate || isDragging || document.hidden) return;
+      if (disposed) return;
+      if (!autoRotate || isDragging || document.hidden) {
+        autoRotateFrame = requestAnimationFrame(autoRotateLoop);
+        return;
+      }
       const now = performance.now();
       // Subtle oscillation: ry ±5°, rx ±1.5°
       const ryOsc = 5 * Math.sin(now / 1700);
@@ -92,7 +96,8 @@ export function useWelcomeEffects() {
       // Snap to nearest 180° for ry (face/back)
       cardRy = Math.round(cardRy / 180) * 180;
       // Resume auto-rotate after 3s idle
-      setTimeout(() => { autoRotate = true; }, 3000);
+      const timer = setTimeout(() => { resumeTimers.delete(timer); autoRotate = true; }, 3000);
+      resumeTimers.add(timer);
     };
 
     // Keyboard navigation
@@ -105,29 +110,34 @@ export function useWelcomeEffects() {
         autoRotate = false;
         cardRy = Math.round((cardRy + delta) / 180) * 180;
         applyRotation(cardRx, cardRy);
-        setTimeout(() => { autoRotate = true; }, 3000);
+        const timer = setTimeout(() => { resumeTimers.delete(timer); autoRotate = true; }, 3000);
+        resumeTimers.add(timer);
       }
     };
 
     // Design picker click -> flip to that face
     const setupDesignPicker = () => {
       document.querySelectorAll("#pick button, .ghost").forEach((btn) => {
-        btn.addEventListener("click", () => {
+        const onClick = () => {
           const key = (btn as HTMLElement).dataset.k;
           if (!key) return;
           autoRotate = false;
           // Determine target face: 0° = front (matte black), 180° = back
           // For simplicity, flip to back on any design change, then auto-rotate resumes
           cardRy = Math.round(cardRy / 360) * 360 + 180;
-          gsap.to({ rx: cardRx, ry: cardRy }, {
+          const tween = gsap.to({ rx: cardRx, ry: cardRy }, {
             duration: 0.8,
             ease: "power3.out",
             onUpdate: function() {
               applyRotation(this.targets()[0].rx, this.targets()[0].ry);
             }
           });
-          setTimeout(() => { autoRotate = true; }, 3000);
-        });
+          designTweens.push(tween);
+          const timer = setTimeout(() => { resumeTimers.delete(timer); autoRotate = true; }, 3000);
+          resumeTimers.add(timer);
+        };
+        btn.addEventListener("click", onClick);
+        pickerCleanups.push(() => btn.removeEventListener("click", onClick));
       });
     };
 
@@ -141,24 +151,17 @@ export function useWelcomeEffects() {
       scene.addEventListener("keydown", onKeyDown);
       setupDesignPicker();
       // Start auto-rotate loop
-      requestAnimationFrame(autoRotateLoop);
+      autoRotateFrame = requestAnimationFrame(autoRotateLoop);
     }
 
-    const context = gsap.context(() => {
-      // Hero title animation
-      const titleLetters = document.querySelectorAll(".hero .ttl .l");
-      if (titleLetters.length) {
-        gsap.from(titleLetters, { y: 28, opacity: 0, filter: "blur(8px)", duration: 0.9, stagger: 0.025, ease: "power3.out", delay: 0.25 });
-      }
-      // Reveal sections on scroll
-      gsap.utils.toArray<HTMLElement>(".rv").forEach((element) => {
-        gsap.fromTo(element, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: { trigger: element, start: "top 88%", once: true } });
-      });
-    });
-
     return () => {
-      context.revert();
+      disposed = true;
       cancelAnimationFrame(autoRotateFrame);
+      resumeTimers.forEach(clearTimeout);
+      resumeTimers.clear();
+      pickerCleanups.forEach((cleanup) => cleanup());
+      designTweens.forEach((tween) => tween.kill());
+      gsap.killTweensOf(".hero .ttl .l");
       if (scene) {
         scene.removeEventListener("pointerdown", onPointerDown);
         scene.removeEventListener("pointermove", onPointerMove);

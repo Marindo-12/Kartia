@@ -21,12 +21,19 @@ export default function NfcWearablesSection() {
     // Pause on hover
     const section = track.closest("section");
     if (section) {
-      section.addEventListener("mouseenter", () => {
+      const pause = () => {
         track.style.animationPlayState = "paused";
-      });
-      section.addEventListener("mouseleave", () => {
+      };
+      const resume = () => {
         track.style.animationPlayState = "running";
-      });
+      };
+      section.addEventListener("mouseenter", pause);
+      section.addEventListener("mouseleave", resume);
+      return () => {
+        section.removeEventListener("mouseenter", pause);
+        section.removeEventListener("mouseleave", resume);
+        track.style.removeProperty("animation-play-state");
+      };
     }
   }, []);
 

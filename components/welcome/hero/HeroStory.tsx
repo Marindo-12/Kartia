@@ -126,12 +126,10 @@ export default function HeroStory({ children }: { children: ReactNode }) {
       });
     };
     document.fonts?.ready.then(refresh);
-    window.addEventListener("load", refresh);
 
     return () => {
       mounted = false;
       cancelAnimationFrame(refreshFrame);
-      window.removeEventListener("load", refresh);
       mm.revert();
       ctx.revert();
       ScrollTrigger.getAll().forEach((trigger) => {
