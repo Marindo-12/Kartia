@@ -1,5 +1,10 @@
 // @ts-nocheck
-/* Kartia's original interaction layer, migrated out of the HTML document. */
+/* Kartia's original interaction layer, migrated out of the HTML document.
+ * This version ONLY sets up static DOM enhancements (pedestal disks, QR pattern, reflection clone,
+ * marquee content, cursor CSS vars, magnet/spotlight handlers, intersection observers for reveals).
+ * All continuous animation (card 3D rotation, auto-flip, particle burst) is now driven by
+ * GSAP in useWelcomeEffects.ts + CSS keyframes. The old RAF loop that fought CSS transforms is removed.
+ */
 export function initWelcomeEffects(): () => void {
   let disposed = false;
   const cleanups: Array<() => void> = [];
@@ -31,7 +36,7 @@ export function initWelcomeEffects(): () => void {
         /* reflection clone */
         var riEl = $('ri');
         if (scene && riEl) {
-          var rc = scene.cloneNode(true); rc.removeAttribute('id'); rc.removeAttribute('tabindex'); rc.removeAttribute('role'); rc.removeAttribute('aria-label'); rc.style.cssText = 'pointer-events:none'; riEl.appendChild(rc); var rcard = rc.querySelector('.card');
+          var rc = scene.cloneNode(true); rc.removeAttribute('id'); rc.removeAttribute('tabindex'); rc.removeAttribute('role'); rc.removeAttribute('aria-label'); rc.style.cssText = 'pointer-events:none'; riEl.appendChild(rc);
         }
         /* marquee */
         var mqEl = $('mq');
@@ -45,54 +50,8 @@ export function initWelcomeEffects(): () => void {
         document.querySelectorAll('.sp,.pnl').forEach(function (c) { c.addEventListener('pointermove', function (e) { var r = c.getBoundingClientRect(); c.style.setProperty('--x', (e.clientX - r.left) + 'px'); c.style.setProperty('--y', (e.clientY - r.top) + 'px') }) });
         var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }) }, { threshold: .15 });
         document.querySelectorAll('.rv').forEach(function (e) { io.observe(e) });
-        /* card motion */
-        var ry = rm ? 0 : -540, rx = -6, tRy = 0, face = 0, idle = 0, flipT = 0, drag = null, vis = true, last = performance.now(), born = last + 1500; idle = -2;
-        if (stage) new IntersectionObserver(function (e) { vis = e[0].isIntersecting }).observe(stage);
-        var rcard = null;
-        if (scene && riEl) {
-          var rc = scene.cloneNode(true); rc.removeAttribute('id'); rc.removeAttribute('tabindex'); rc.removeAttribute('role'); rc.removeAttribute('aria-label'); rc.style.cssText = 'pointer-events:none'; riEl.appendChild(rc); rcard = rc.querySelector('.card');
-        }
-        function loop(now) { if (disposed) return;
-          var dt = Math.min(.1, (now - last) / 1000); last = now;
-          if (vis && !document.hidden && card && rcard) {
-            if (!drag) {
-              idle += dt; var auto = !rm && idle > 3;
-              if (auto) { flipT += dt; if (flipT > 7) { flipT = 0; face += 180 } }
-              tRy = face + (auto ? 22 * Math.sin(now / 1700) : 0);
-              var k = now < born ? 0 : 1 - Math.exp(-dt * (rm ? 60 : (now < born + 2200 ? 2.1 : 3.2))); ry += (tRy - ry) * k;
-              rx += (-6 + (auto ? 3 * Math.sin(now / 2300) : 0) - rx) * k
-            }
-            var t = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)', s = (50 + 45 * Math.sin(ry * Math.PI / 180)).toFixed(1);
-            card.style.transform = t; rcard.style.transform = t; card.style.setProperty('--sh', s); rcard.style.setProperty('--sh', s);
-            var glossPosition = Math.max(0, Math.min(100, 50 - ry * 1.8)) + '%';
-            card.style.setProperty('--sx', glossPosition); rcard.style.setProperty('--sx', glossPosition)
-          }
-          requestAnimationFrame(loop)
-        }
-        requestAnimationFrame(loop);
-        if (scene) {
-          scene.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; scene.setPointerCapture(e.pointerId); idle = 0 });
-          scene.addEventListener('pointermove', function (e) { if (!drag) return; ry += (e.clientX - drag.x) * .6; rx = Math.max(-35, Math.min(25, rx - (e.clientY - drag.y) * .3)); drag = { x: e.clientX, y: e.clientY }; idle = 0 });
-          function end() { if (drag) { drag = null; face = Math.round(ry / 180) * 180; flipT = 0 } }
-          scene.addEventListener('pointerup', end); scene.addEventListener('pointercancel', end);
-          scene.addEventListener('keydown', function (e) { var m = { ArrowLeft: -25, ArrowRight: 25 }[e.key]; if (m) { e.preventDefault(); face = Math.round((ry + m) / 180) * 180; idle = 0 } });
-        }
-        document.querySelectorAll('.call').forEach(function (b) { b.onclick = function () { var f = +b.dataset.f; idle = 0; flipT = 0; face = Math.round((ry - f * 180) / 360) * 360 + f * 180 } });
-        var designs = Array.from(document.querySelectorAll('#card .card-art')).map(function (art) { return { key: art.className.match(/i([a-z])/)[1], color: getComputedStyle(art).getPropertyValue('--card-color').trim() } });
-        var DS = { m: { band: '#171717', call: 'Carte Matte Black' }, c: { band: '#e9e6df', call: 'Carte Ceramic White' }, s: { band: '#78c9f5', call: 'Carte Sky Blue' }, a: { band: '#c7ef45', call: 'Carte Acid Lime' } };
-        function setD(k, anim) {
-          if (!DS[k]) return;
-          var topEl = $('top'); if (topEl) topEl.classList.toggle('land', false);
-          designs.forEach(function (design) { document.querySelectorAll('.i' + design.key).forEach(function (i) { i.classList.toggle('off', design.key != k) }) });
-          document.querySelectorAll('.card').forEach(function (c) { c.style.setProperty('--band', DS[k].band) });
-          document.querySelectorAll('#pick button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.k == k) });
-          var callEl = document.querySelectorAll('.call')[0]; if (callEl) callEl.textContent = DS[k].call;
-          if (anim) { face = Math.round(ry / 360) * 360; idle = 0; flipT = 0 }
-          if (anim && !rm && scene && rcard) [scene, rcard].forEach(function (s) { s.animate([{ opacity: 0, filter: 'blur(14px) brightness(3)', transform: 'scale(.82)' }, { opacity: 1, filter: 'blur(0) brightness(1)', transform: 'scale(1)' }], { duration: 800, easing: 'cubic-bezier(.2,.8,.2,1)' }) })
-        }
-        document.querySelectorAll('#pick button,.ghost').forEach(function (b) { b.onclick = function () { setD(b.dataset.k, true) } });
-        setD(designs[0].key, false);
-        /* demo */
+
+        /* demo panel logic (balance, chips, store) - kept from original */
         var rs = [['Présence +50', 50], ['Retard 5 à 10 min -3', -3], ['Retard 11 à 20 min -6', -6], ['Retard 21 à 30 min -10', -10], ['Absence -20', -20], ['Absence justifiée 0', 0], ['Projet noté +120', 120], ['Hackathon 1re place +300', 300]];
         var pays = [['Bus -5', 5, 'Bus'], ['Buvette -15', 15, 'Buvette']];
         var items = [['Bracelet NFC', 600], ['Sweat ENSA', 900], ['Billet soirée club', 250], ['Formation en ligne', 400]];
@@ -149,23 +108,24 @@ export function initWelcomeEffects(): () => void {
           });
         }
         draw();
-        (function () {
-          if (rm) return; var cv = $('fx'); if (!cv) return; var c = cv.getContext('2d'), hero = $('top'); if (!hero) return; cv.width = hero.clientWidth; cv.height = hero.clientHeight;
-          var riseEl = document.querySelector('.rise'); if (!riseEl) return; var rr = riseEl.getBoundingClientRect(), hr = hero.getBoundingClientRect(), cx = rr.left + rr.width / 2 - hr.left, cy = rr.top + rr.height / 2 - hr.top, P = [];
-          for (var i = 0; i < 110; i++)P.push({ a: Math.random() * 6.283, r: 260 + Math.random() * 420, s: (Math.random() < .5 ? -1 : 1) * (1.5 + Math.random() * 2.5), z: .8 + Math.random() * 1.8, d: Math.random() * .5 });
-          var t0 = performance.now(); (function d(n) {
-            var t = (n - t0) / 1000; c.clearRect(0, 0, cv.width, cv.height); if (t > 4.2) return;
-            var fl = Math.max(0, 1 - Math.abs(t - 1.95) / .4); if (fl > 0) { var g = c.createRadialGradient(cx, cy, 0, cx, cy, 300); g.addColorStop(0, 'rgba(255,255,255,' + fl * .55 + ')'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height) }
-            c.shadowColor = '#fff'; c.shadowBlur = 8;
-            P.forEach(function (p) {
-              var x, y, al; if (t < 2) { var u = Math.max(0, Math.min(1, (t - p.d) / 1.6)), e = u * u * (3 - 2 * u), r = p.r * (1 - e), a = p.a + p.s * e; x = cx + Math.cos(a) * r; y = cy + Math.sin(a) * r * .8; al = Math.min(1, u * 2) }
-              else { var q = t - 2, r2 = q * (70 + p.r * .18); x = cx + Math.cos(p.a + p.s * .3) * r2; y = cy + Math.sin(p.a + p.s * .3) * r2 * .8; al = Math.max(0, 1 - q / 1.6) }
-              c.fillStyle = 'rgba(255,255,255,' + al + ')'; c.beginPath(); c.arc(x, y, p.z, 0, 6.283); c.fill()
-            });
-            requestAnimationFrame(d)
-          })(t0)
-        })();
-        if (!rm) chipTimer = setInterval(function () { if (vis && !document.hidden) { var e = [['+50 Présence', 1], ['-3 Retard 5 min', 0], ['+300 Hackathon', 1], ['+120 Certificat', 1]][Math.floor(Math.random() * 4)]; chip(e[0], e[1]) } }, 2600);
+
+        /* design picker setup */
+        var designs = Array.from(document.querySelectorAll('#card .card-art')).map(function (art) { return { key: art.className.match(/i([a-z])/)[1], color: getComputedStyle(art).getPropertyValue('--card-color').trim() } });
+        var DS = { m: { band: '#171717', call: 'Carte Matte Black' }, c: { band: '#e9e6df', call: 'Carte Ceramic White' }, s: { band: '#78c9f5', call: 'Carte Sky Blue' }, a: { band: '#c7ef45', call: 'Carte Acid Lime' } };
+        function setD(k, anim) {
+          if (!DS[k]) return;
+          var topEl = $('top'); if (topEl) topEl.classList.toggle('land', false);
+          designs.forEach(function (design) { document.querySelectorAll('.i' + design.key).forEach(function (i) { i.classList.toggle('off', design.key != k) }) });
+          document.querySelectorAll('.card').forEach(function (c) { c.style.setProperty('--band', DS[k].band) });
+          document.querySelectorAll('#pick button').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.k == k) });
+          var callEl = document.querySelectorAll('.call')[0]; if (callEl) callEl.textContent = DS[k].call;
+          if (anim) { /* face/flipT/idle managed by CSS/GSAP now */ }
+        }
+        document.querySelectorAll('#pick button,.ghost').forEach(function (b) { b.onclick = function () { setD(b.dataset.k, true) } });
+        setD(designs[0].key, false);
+
+        /* auto chip timer for demo panel */
+        if (!rm) chipTimer = setInterval(function () { if (!document.hidden) { var e = [['+50 Présence', 1], ['-3 Retard 5 min', 0], ['+300 Hackathon', 1], ['+120 Certificat', 1]][Math.floor(Math.random() * 4)]; chip(e[0], e[1]) } }, 2600);
   };
   // Defer run() to next tick to allow React components to hydrate
   if (typeof requestAnimationFrame !== 'undefined') {
@@ -183,8 +143,6 @@ export function initWelcomeEffects(): () => void {
     });
     document.querySelectorAll(".ri .scene").forEach((node) => node.remove());
     document.querySelectorAll("#ped .disk.l").forEach((node) => node.remove());
-    // The original page's animation loop checks visibility; stop any remaining
-    // timers/listeners when navigating away from this route.
     document.querySelectorAll(".chip").forEach((node) => node.remove());
   };
 }
