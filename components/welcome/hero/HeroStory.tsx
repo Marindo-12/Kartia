@@ -116,14 +116,27 @@ export default function HeroStory({ children }: { children: ReactNode }) {
     }, story);
 
     /* les polices/images changent les hauteurs : on remesure pour que les sections suivantes soient bien placées */
-    const refresh = () => ScrollTrigger.refresh();
+    let mounted = true;
+    let refreshFrame = 0;
+    const refresh = () => {
+      if (!mounted) return;
+      cancelAnimationFrame(refreshFrame);
+      refreshFrame = requestAnimationFrame(() => {
+        if (mounted) ScrollTrigger.refresh();
+      });
+    };
     document.fonts?.ready.then(refresh);
     window.addEventListener("load", refresh);
 
     return () => {
+      mounted = false;
+      cancelAnimationFrame(refreshFrame);
       window.removeEventListener("load", refresh);
       mm.revert();
       ctx.revert();
+      ScrollTrigger.getAll().forEach((trigger) => {
+        if (trigger.trigger === story || story.contains(trigger.trigger as Node)) trigger.kill();
+      });
     };
   }, []);
 

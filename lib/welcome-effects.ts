@@ -8,15 +8,27 @@
 export function initWelcomeEffects(): () => void {
   let disposed = false;
   const cleanups: Array<() => void> = [];
+  const ownedIntervals: ReturnType<typeof setInterval>[] = [];
+  const ownedFrames = new Set<number>();
   let chipTimer: ReturnType<typeof setInterval> | null = null;
+  let setupFrame = 0;
+  let setupTimer: ReturnType<typeof setTimeout> | null = null;
+  const ownedNodes: Node[] = [];
+  const onPointerMove = (e: PointerEvent) => {
+    const root = document.documentElement;
+    root.style.setProperty('--mx', e.clientX + 'px');
+    root.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3));
+    root.style.setProperty('--my', e.clientY + 'px');
+  };
   const run = () => {
+    if (disposed) return;
     var $ = function (i) { return document.getElementById(i) }, card = $('card'), scene = $('scene'), stage = $('stage'), root = document.documentElement;
         var rm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 
         /* pedestal glass layers */
         var pedEl = $('ped');
         if (pedEl) {
-          for (var i = 1; i <= 10; i++) { var d = document.createElement('div'); d.className = 'disk l'; d.style.transform = 'translateZ(' + (-i * 2.6) + 'px)'; pedEl.insertBefore(d, pedEl.firstChild) }
+          for (var i = 1; i <= 10; i++) { var d = document.createElement('div'); d.className = 'disk l'; d.style.transform = 'translateZ(' + (-i * 2.6) + 'px)'; pedEl.insertBefore(d, pedEl.firstChild); ownedNodes.push(d) }
         }
         var lqEl = $('lq');
         if (lqEl) {
@@ -36,7 +48,7 @@ export function initWelcomeEffects(): () => void {
         /* reflection clone */
         var riEl = $('ri');
         if (scene && riEl) {
-          var rc = scene.cloneNode(true); rc.removeAttribute('id'); rc.removeAttribute('tabindex'); rc.removeAttribute('role'); rc.removeAttribute('aria-label'); rc.style.cssText = 'pointer-events:none'; riEl.appendChild(rc);
+          var rc = scene.cloneNode(true); rc.removeAttribute('id'); rc.removeAttribute('tabindex'); rc.removeAttribute('role'); rc.removeAttribute('aria-label'); rc.style.cssText = 'pointer-events:none'; riEl.appendChild(rc); ownedNodes.push(rc);
         }
         /* marquee */
         var mqEl = $('mq');
@@ -45,11 +57,12 @@ export function initWelcomeEffects(): () => void {
           for (var j = 0; j < 2; j++)ev.forEach(function (e) { m += '<span>' + e + '</span>' }); mqEl.innerHTML = m + m;
         }
         /* cursor light and magnets */
-        addEventListener('pointermove', function (e) { root.style.setProperty('--mx', e.clientX + 'px'); root.style.setProperty('--px', (e.clientX / innerWidth - .5).toFixed(3)); root.style.setProperty('--my', e.clientY + 'px') });
-        document.querySelectorAll('.mag').forEach(function (b) { b.addEventListener('pointermove', function (e) { var r = b.getBoundingClientRect(); b.style.transform = 'translate(' + ((e.clientX - r.left - r.width / 2) * .18) + 'px,' + ((e.clientY - r.top - r.height / 2) * .3) + 'px)' }); b.addEventListener('pointerleave', function () { b.style.transform = '' }) });
-        document.querySelectorAll('.sp,.pnl').forEach(function (c) { c.addEventListener('pointermove', function (e) { var r = c.getBoundingClientRect(); c.style.setProperty('--x', (e.clientX - r.left) + 'px'); c.style.setProperty('--y', (e.clientY - r.top) + 'px') }) });
+        addEventListener('pointermove', onPointerMove);
+        document.querySelectorAll('.mag').forEach(function (b) { var move = function (e) { var r = b.getBoundingClientRect(); b.style.transform = 'translate(' + ((e.clientX - r.left - r.width / 2) * .18) + 'px,' + ((e.clientY - r.top - r.height / 2) * .3) + 'px)' }; var leave = function () { b.style.transform = '' }; b.addEventListener('pointermove', move); b.addEventListener('pointerleave', leave); cleanups.push(function () { b.removeEventListener('pointermove', move); b.removeEventListener('pointerleave', leave); b.style.transform = '' }) });
+        document.querySelectorAll('.sp,.pnl').forEach(function (c) { var move = function (e) { var r = c.getBoundingClientRect(); c.style.setProperty('--x', (e.clientX - r.left) + 'px'); c.style.setProperty('--y', (e.clientY - r.top) + 'px') }; c.addEventListener('pointermove', move); cleanups.push(function () { c.removeEventListener('pointermove', move) }) });
         var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }) }, { threshold: .15 });
         document.querySelectorAll('.rv').forEach(function (e) { io.observe(e) });
+        cleanups.push(function () { io.disconnect() });
 
         /* demo panel logic (balance, chips, store) - kept from original */
         var rs = [['Présence +50', 50], ['Retard 5 à 10 min -3', -3], ['Retard 11 à 20 min -6', -6], ['Retard 21 à 30 min -10', -10], ['Absence -20', -20], ['Absence justifiée 0', 0], ['Projet noté +120', 120], ['Hackathon 1re place +300', 300]];
@@ -62,7 +75,7 @@ export function initWelcomeEffects(): () => void {
             var p = Math.min(1, (n - t0) / 600), e = 1 - Math.pow(1 - p, 3), v = a + (to - a) * e;
             var el = $(id); if (el) el.textContent = f(v);
             if (id == 'bal') document.querySelectorAll('.bbv').forEach(function (x) { x.textContent = f(v) + ' pts' });
-            if (p < 1) requestAnimationFrame(s); else shown[id] = to
+            if (p < 1) { var frame = requestAnimationFrame(function (time) { ownedFrames.delete(frame); s(time) }); ownedFrames.add(frame); } else shown[id] = to
           })(t0)
         }
         function chip(t, g) {
@@ -125,24 +138,24 @@ export function initWelcomeEffects(): () => void {
         setD(designs[0].key, false);
 
         /* auto chip timer for demo panel */
-        if (!rm) chipTimer = setInterval(function () { if (!document.hidden) { var e = [['+50 Présence', 1], ['-3 Retard 5 min', 0], ['+300 Hackathon', 1], ['+120 Certificat', 1]][Math.floor(Math.random() * 4)]; chip(e[0], e[1]) } }, 2600);
+        if (!rm) { chipTimer = setInterval(function () { if (!document.hidden) { var e = [['+50 Présence', 1], ['-3 Retard 5 min', 0], ['+300 Hackathon', 1], ['+120 Certificat', 1]][Math.floor(Math.random() * 4)]; chip(e[0], e[1]) } }, 2600); ownedIntervals.push(chipTimer); }
   };
   // Defer run() to next tick to allow React components to hydrate
   if (typeof requestAnimationFrame !== 'undefined') {
-    requestAnimationFrame(run);
+    setupFrame = requestAnimationFrame(run);
   } else {
-    setTimeout(run, 0);
+    setupTimer = setTimeout(run, 0);
   }
   return () => {
     disposed = true;
+    if (setupFrame) cancelAnimationFrame(setupFrame);
+    if (setupTimer) clearTimeout(setupTimer);
+    ownedFrames.forEach(cancelAnimationFrame);
+    ownedIntervals.forEach(clearInterval);
+    removeEventListener('pointermove', onPointerMove);
     if (chipTimer) clearInterval(chipTimer);
     cleanups.forEach((cleanup) => cleanup());
-    ["rules", "pay", "store", "hist"].forEach((id) => {
-      const element = document.getElementById(id);
-      if (element) element.innerHTML = "";
-    });
-    document.querySelectorAll(".ri .scene").forEach((node) => node.remove());
-    document.querySelectorAll("#ped .disk.l").forEach((node) => node.remove());
+    ownedNodes.forEach((node) => node.parentNode?.removeChild(node));
     document.querySelectorAll(".chip").forEach((node) => node.remove());
   };
 }

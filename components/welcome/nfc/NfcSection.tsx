@@ -9,7 +9,7 @@ export default function NfcSection() {
         <p className="lead rv">Un compte, plusieurs supports. Chaque étudiant choisit son propre design et ses propres couleurs.</p>
       </div>
       <div className="belt rv">
-        <canvas aria-label="Bague, bracelet et collier NFC en 3D qui défilent de droite à gauche. Survolez un objet pour voir ses détails." id="bc" role="img" />
+        <div className="nfc-canvas-host" id="bc-host" />
         <div aria-live="polite" className="tip" id="tip"><h3 /><p /></div>
       </div>
       <div className="wrap"><FinishPicker /></div>

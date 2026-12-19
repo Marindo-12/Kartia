@@ -7,10 +7,20 @@ import * as THREE from "three";
  * are retained from the supplied HTML source.
  */
 export function initNfcShowcase(): () => void {
-  const cv = document.getElementById("bc") as HTMLCanvasElement | null;
-  if (!cv) return () => {};
+  const host = document.getElementById("bc-host");
+  if (!host) return () => {};
+  const cv = document.createElement("canvas");
+  cv.id = "bc";
+  cv.setAttribute("role", "img");
+  cv.setAttribute("aria-label", "Bague, bracelet et collier NFC en 3D qui défilent. Survolez un objet pour voir ses détails.");
+  host.appendChild(cv);
   let active = true;
-  const stop = () => { active = false; };
+  const stop = () => {
+    active = false;
+    document.getElementById("mdl")?.classList.remove("on");
+    document.body.style.overflow = "";
+    cv.remove();
+  };
   (function () {
     (function () {
           var cv = document.getElementById('bc'); if (!cv) return; var T = THREE, PI = Math.PI, rm = matchMedia('(prefers-reduced-motion:reduce)').matches;

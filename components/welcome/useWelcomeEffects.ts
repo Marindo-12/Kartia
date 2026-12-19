@@ -26,6 +26,7 @@ export function useWelcomeEffects() {
     const scene = document.getElementById("scene");
     const card = document.getElementById("card");
     const rcard = document.querySelector(".ri .scene .card") as HTMLElement | null;
+    let autoRotateFrame = 0;
 
     // Helper to apply rotation to both card and reflection
     const applyRotation = (rx: number, ry: number) => {
@@ -59,7 +60,7 @@ export function useWelcomeEffects() {
       cardRx += (targetRx - cardRx) * 0.02;
       cardRy += (targetRy - cardRy) * 0.02;
       applyRotation(cardRx, cardRy);
-      requestAnimationFrame(autoRotateLoop);
+      autoRotateFrame = requestAnimationFrame(autoRotateLoop);
     };
 
     // Drag handlers
@@ -145,7 +146,10 @@ export function useWelcomeEffects() {
 
     const context = gsap.context(() => {
       // Hero title animation
-      gsap.from(".hero .ttl .l", { y: 28, opacity: 0, filter: "blur(8px)", duration: 0.9, stagger: 0.025, ease: "power3.out", delay: 0.25 });
+      const titleLetters = document.querySelectorAll(".hero .ttl .l");
+      if (titleLetters.length) {
+        gsap.from(titleLetters, { y: 28, opacity: 0, filter: "blur(8px)", duration: 0.9, stagger: 0.025, ease: "power3.out", delay: 0.25 });
+      }
       // Reveal sections on scroll
       gsap.utils.toArray<HTMLElement>(".rv").forEach((element) => {
         gsap.fromTo(element, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: { trigger: element, start: "top 88%", once: true } });
@@ -154,7 +158,7 @@ export function useWelcomeEffects() {
 
     return () => {
       context.revert();
-      ScrollTrigger.getAll().forEach((trigger) => trigger.kill());
+      cancelAnimationFrame(autoRotateFrame);
       if (scene) {
         scene.removeEventListener("pointerdown", onPointerDown);
         scene.removeEventListener("pointermove", onPointerMove);
