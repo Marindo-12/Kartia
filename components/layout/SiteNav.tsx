@@ -5,7 +5,7 @@ import "./site-nav.css";
 
 export default function SiteNav() {
   return (
-    <nav>
+    <nav className="site-nav" aria-label="Navigation principale">
       <a className="logo" href="#top">
         <Image alt="" height={1024} priority src="/images/logo.png" width={1536} />
         Kartia
@@ -19,7 +19,7 @@ export default function SiteNav() {
         ))}
       </div>
       <div className="nav-actions">
-        <Link className="btn btn-login mag" href="/login">Se connecter</Link>
+        <Link className="btn btn-login mag" href="/login" scroll={false}>Se connecter</Link>
         <a className="btn mag" href="#contact">Demander une démo</a>
       </div>
     </nav>

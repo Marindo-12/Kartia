@@ -198,6 +198,22 @@
       --W: min(max(calc(var(--cw)*1.35), calc(var(--w)*1.95)), 118vw)
     }
 
+    /* Keep the composition below the absolute navigation and inside the first viewport. */
+    .hero .stage { top: 82px; }
+    .hero .ttl { top: 112px; }
+    .hero .sub2 { bottom: 30px; }
+
+    @media (max-height: 760px) {
+      .hero { --hh: 100svh; }
+      .hero .stage { top: 68px; bottom: 132px; }
+      .hero .pedw { height: 205px; }
+      .hero .sub2 { bottom: 18px; }
+    }
+
+    @media (max-width: 600px) {
+      .hero { --hh: max(100svh, 720px); }
+    }
+
     .hero.land {
       --cw: min(calc(var(--w)*1.5), 84vw);
       --ch: calc(var(--cw)/1.547)
@@ -390,7 +406,7 @@
       }
     }
 
-    .stage {
+    .hero .stage {
       z-index: 1;
       position: absolute;
       left: 0;
