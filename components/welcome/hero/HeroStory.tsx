@@ -30,6 +30,8 @@ export default function HeroStory({ children }: { children: ReactNode }) {
   useEffect(() => {
     const story = root.current;
     if (!story) return;
+    const nav = document.querySelector<HTMLElement>(".site-nav");
+    const navHeight = () => nav?.getBoundingClientRect().height ?? 0;
     const scene = story.querySelector<HTMLElement>("#scene");
     const card = story.querySelector<HTMLElement>("#card");
     const front = story.querySelector<HTMLElement>(".face.front");
@@ -70,8 +72,8 @@ export default function HeroStory({ children }: { children: ReactNode }) {
           defaults: { ease: "power2.inOut" },
           scrollTrigger: {
             trigger: story,
-            start: "top top",
-            end: () => `+=${Math.round(window.innerHeight * 6.5)}`,
+            start: () => `top top+=${navHeight()}`,
+            end: () => `+=${Math.round(window.innerHeight * 6.5 + navHeight())}`,
             pin: true,
             pinSpacing: true,
             anticipatePin: 1,

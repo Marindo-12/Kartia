@@ -198,20 +198,18 @@
       --W: min(max(calc(var(--cw)*1.35), calc(var(--w)*1.95)), 118vw)
     }
 
-    /* Keep the composition below the absolute navigation and inside the first viewport. */
-    .hero .stage { top: 82px; }
-    .hero .ttl { top: 112px; }
+    /* Give the hero a full viewport after the in-flow navigation. */
+    .story > .hero { --hh: max(100svh, 840px); }
+    .hero .ttl { top: 88px; }
     .hero .sub2 { bottom: 30px; }
 
     @media (max-height: 760px) {
-      .hero { --hh: 100svh; }
-      .hero .stage { top: 68px; bottom: 132px; }
-      .hero .pedw { height: 205px; }
+      .story > .hero { --hh: 100svh; }
       .hero .sub2 { bottom: 18px; }
     }
 
     @media (max-width: 600px) {
-      .hero { --hh: max(100svh, 720px); }
+      .story > .hero { --hh: max(100svh, 720px); }
     }
 
     .hero.land {
