@@ -1,111 +1,4 @@
-.student-app {
-  --student-bg: #f7f7f5;
-  --student-surface: #fff;
-  --student-ink: #18191d;
-  --student-muted: #777b83;
-  --student-line: #e8e8e4;
-  --student-blue: #3449d4;
-  --student-green: #168566;
-  display: flex;
-  min-height: 100dvh;
-  background: var(--student-bg);
-  color: var(--student-ink);
-  font-family: var(--font-dm-sans), Arial, sans-serif;
-}
-
-.student-sidebar {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  display: flex;
-  width: 252px;
-  height: 100dvh;
-  flex: 0 0 252px;
-  flex-direction: column;
-  border-right: 1px solid var(--student-line);
-  background: var(--student-surface);
-  padding: 24px 15px 15px;
-}
-
-.student-brand {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0 8px 28px;
-  color: var(--student-ink);
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -.06em;
-  text-decoration: none;
-}
-
-.student-brand-mark {
-  display: grid;
-  width: 29px;
-  height: 29px;
-  place-items: center;
-  border-radius: 9px;
-  background: #22252c;
-  color: #fff;
-  font-size: 15px;
-  letter-spacing: -.04em;
-}
-
-.student-brand-dot { color: var(--student-blue); }
-.student-brand-caption { margin-left: auto; color: #a2a4aa; font-size: 9px; font-weight: 600; letter-spacing: .13em; }
-.student-sidebar-scroll { flex: 1; overflow-y: auto; }
-.student-nav-section { margin: 18px 10px 7px; color: #a1a3a9; font-size: 9px; font-weight: 700; letter-spacing: .13em; }
-
-.student-nav-link {
-  display: flex;
-  min-height: 39px;
-  align-items: center;
-  gap: 11px;
-  margin: 2px 0;
-  border-radius: 7px;
-  padding: 0 10px;
-  color: #656871;
-  font-size: 12px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: color .16s ease, background .16s ease;
-}
-
-.student-nav-link:hover { background: #f4f4f2; color: var(--student-ink); }
-.student-nav-link.active { background: #eef0ff; color: var(--student-blue); font-weight: 650; }
-.student-nav-meta { margin-left: auto; color: #a4a5aa; font-size: 10px; font-variant-numeric: tabular-nums; }
-.student-sidebar-bottom { border-top: 1px solid var(--student-line); padding-top: 12px; }
-.student-sidebar-profile { display: flex; align-items: center; gap: 9px; margin-top: 13px; padding: 10px 7px 3px; }
-.student-avatar { display: grid; width: 32px; height: 32px; flex: 0 0 32px; place-items: center; border-radius: 50%; background: #e7e9ff; color: #394bd1; font-size: 11px; font-weight: 700; }
-.student-profile-copy { display: grid; min-width: 0; gap: 3px; }
-.student-profile-copy strong { overflow: hidden; font-size: 11px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.student-profile-copy span { overflow: hidden; color: #8b8d94; font-size: 9px; text-overflow: ellipsis; white-space: nowrap; }
-.student-profile-chevron { margin-left: auto; color: #9a9ca2; }
-
-.student-workspace { min-width: 0; flex: 1; }
-.student-topbar { position: sticky; top: 0; z-index: 30; display: flex; height: 58px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--student-line); background: rgb(255 255 255 / 94%); padding: 0 clamp(20px, 3vw, 42px); backdrop-filter: blur(14px); }
-.student-breadcrumb { display: flex; align-items: center; gap: 9px; color: #96989f; font-size: 11px; }
-.student-breadcrumb strong { color: #3c3e45; font-weight: 600; }
-.student-topbar-actions { display: flex; align-items: center; gap: 14px; }
-.student-status { display: inline-flex; align-items: center; gap: 7px; color: #777b83; font-size: 10px; }
-.student-status i { width: 6px; height: 6px; border-radius: 50%; background: #35a980; box-shadow: 0 0 0 3px #e7f5ef; }
-.student-icon-button { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid var(--student-line); border-radius: 7px; color: #676a72; }
-.student-icon-button:hover { background: #f7f7f5; color: #202127; }
-.student-avatar-small { width: 29px; height: 29px; flex-basis: 29px; font-size: 10px; }
-.student-main { width: min(100%, 1500px); margin: 0 auto; padding: clamp(24px, 3.1vw, 44px) clamp(20px, 3vw, 42px) 64px; }
-.student-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 26px; border-bottom: 1px solid var(--student-line); padding-bottom: 21px; }
-.student-eyebrow { margin: 0 0 7px; color: #747780; font-size: 9px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
-.student-page-heading h1 { margin: 0; font-size: clamp(26px, 3vw, 34px); font-weight: 600; letter-spacing: -.055em; line-height: 1.12; }
-.student-page-description { max-width: 660px; margin: 8px 0 0; color: var(--student-muted); font-size: 12px; line-height: 1.65; }
-.student-heading-action { flex: 0 0 auto; }
-.student-card { min-width: 0; border: 1px solid var(--student-line); border-radius: 9px; background: var(--student-surface); padding: 18px; }
-.student-section-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
-.student-section-title h2 { margin: 0; font-size: 14px; font-weight: 650; letter-spacing: -.025em; }
-.student-section-title p { margin: 4px 0 0; color: var(--student-muted); font-size: 10px; }
-.student-section-title a { display: inline-flex; align-items: center; gap: 6px; color: #60646d; font-size: 10px; font-weight: 600; text-decoration: none; }
-.student-section-title a:hover { color: var(--student-blue); }
-.student-mobile-menu, .student-sidebar-backdrop { display: none; }
-
+/* Student page content styles. The shell layout is implemented in StudentShell.tsx with Tailwind. */
 .student-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
 .student-metric { position: relative; min-height: 122px; border: 1px solid var(--student-line); border-radius: 8px; background: #fff; padding: 15px; }
 .student-metric-top { display: flex; align-items: center; justify-content: space-between; color: #777a82; font-size: 10px; }
@@ -237,7 +130,6 @@
 .student-session-copy { margin: 0 0 13px; color: #777b83; font-size: 10px; line-height: 1.6; }
 .student-session-copy strong { color: #41434b; }
 .student-signout { width: 100%; color: #a34f43; }
-.student-card:has(> .student-section-title) .student-section-title + section { margin: 0; }
 .student-challenge-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .student-challenge-card { display: flex; flex-direction: column; }
 .student-challenge-meta { display: flex; min-height: 22px; align-items: center; justify-content: space-between; gap: 8px; }
@@ -273,20 +165,11 @@
 .student-store-message.error { background: #fff0ed; color: #a34632; }
 
 @media (max-width: 1050px) {
-  .student-sidebar { width: 222px; flex-basis: 222px; }
   .student-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .student-grid-main { grid-template-columns: minmax(0, 1.25fr) minmax(250px, .9fr); }
 }
 
 @media (max-width: 760px) {
-  .student-sidebar { position: fixed; left: 0; top: 0; width: min(290px, 84vw); height: 100dvh; flex-basis: auto; transform: translateX(-105%); transition: transform .22s ease; box-shadow: 12px 0 40px rgb(0 0 0 / 10%); }
-  .student-sidebar.is-open { transform: translateX(0); }
-  .student-sidebar-backdrop { position: fixed; inset: 0; z-index: 35; display: block; border: 0; background: rgb(17 19 25 / 42%); }
-  .student-mobile-menu { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid var(--student-line); border-radius: 6px; background: #fff; color: #51545c; }
-  .student-topbar { justify-content: flex-start; gap: 12px; padding: 0 16px; }
-  .student-topbar-actions { margin-left: auto; gap: 9px; }
-  .student-status { display: none; }
-  .student-main { padding: 24px 16px 48px; }
   .student-grid-main, .student-settings-grid { grid-template-columns: 1fr; }
   .student-portfolio-grid { grid-template-columns: 1fr; }
   .student-project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -295,8 +178,6 @@
 }
 
 @media (max-width: 520px) {
-  .student-breadcrumb { gap: 6px; font-size: 10px; }
-  .student-page-heading { align-items: flex-start; flex-direction: column; gap: 14px; }
   .student-metric-grid { gap: 8px; }
   .student-metric { min-height: 112px; padding: 12px; }
   .student-metric-value { font-size: 22px; }
