@@ -19,6 +19,89 @@ async function ensureSeedTransaction(data: Prisma.TransactionUncheckedCreateInpu
   if (!existing) await prisma.transaction.create({ data });
 }
 
+const additionalStoreProducts = [
+  {
+    name: "Machine Learning Certification",
+    description: "Certification d'initiation au machine learning.",
+    price: 120,
+    stock: 10,
+    category: "SERVICES",
+    images: ["/images/store/store_machine_learning_certification.png"],
+  },
+  {
+    name: "Carte Buvette Code Barres",
+    description: "Carte de buvette munie d'un code-barres.",
+    price: 10,
+    stock: 10,
+    category: "OTHER",
+    images: ["/images/store/store_carte_buvette_code_barres.png"],
+  },
+  {
+    name: "Single Session Absence Pass",
+    description: "Pass pour une session d'absence.",
+    price: 15,
+    stock: 10,
+    category: "TICKETS",
+    images: ["/images/store/store_single_session_absence_pass.png"],
+  },
+  {
+    name: "NFC Pendant Necklace",
+    description: "Pendentif NFC a porter sur le campus.",
+    price: 60,
+    stock: 10,
+    category: "OTHER",
+    images: ["/images/store/store_nfc_pendant_necklace.png"],
+  },
+  {
+    name: "NFC Campus Wristband",
+    description: "Bracelet NFC pour le campus.",
+    price: 45,
+    stock: 10,
+    category: "OTHER",
+    images: ["/images/store/store_nfc_campus_wristband.png"],
+  },
+  {
+    name: "Smart NFC Ring",
+    description: "Bague connectee avec NFC.",
+    price: 80,
+    stock: 10,
+    category: "OTHER",
+    images: ["/images/store/store_smart_nfc_ring.png"],
+  },
+];
+
+async function ensureAdditionalStoreProducts(sellerId: string) {
+  for (const productData of additionalStoreProducts) {
+    const existing = await prisma.product.findFirst({
+      where: { sellerId, name: productData.name },
+      select: { id: true },
+    });
+
+    if (existing) {
+      console.log("Product already exists:", productData.name);
+      continue;
+    }
+
+    const product = await prisma.product.create({
+      data: { ...productData, sellerId },
+    });
+    console.log("Created product:", product.name);
+  }
+}
+
+async function seedStoreProductsOnly() {
+  const teacher = await prisma.user.findUnique({
+    where: { email: "teacher@kartia.test" },
+    select: { id: true },
+  });
+  if (!teacher) {
+    throw new Error("The demo teacher is missing. Run the full seed before seeding store products.");
+  }
+
+  await ensureAdditionalStoreProducts(teacher.id);
+  console.log("Store product seeding completed!");
+}
+
 async function main() {
   console.log("Seeding database...");
 
@@ -366,6 +449,8 @@ async function main() {
     } });
   console.log("Created product:", product3.name);
 
+    await ensureAdditionalStoreProducts(teacher.id);
+
   // Create sample certificates
   if (!(await prisma.certificate.findFirst({ where: { userId: student1.id, title: "Mathematics Excellence Award" }, select: { id: true } }))) await prisma.certificate.create({ data: {
       userId: student1.id,
@@ -641,7 +726,11 @@ async function main() {
   console.log("Seeding completed!");
 }
 
-main()
+const seedOperation = process.argv.includes("--store-products-only")
+  ? seedStoreProductsOnly()
+  : main();
+
+seedOperation
   .catch((e) => {
     console.error(e);
     process.exit(1);
