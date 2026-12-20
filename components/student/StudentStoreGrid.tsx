@@ -217,7 +217,7 @@ export function StudentStoreGrid({ products, balance }: { products: StoreProduct
             const inCart = cart[product.id] ?? 0;
             const lowStock = product.stock <= 3;
             return (
-              <li key={product.id} className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+              <li key={product.id} className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
                 <button
                   type="button"
                   onClick={() => setSelectedId(product.id)}
@@ -232,13 +232,24 @@ export function StudentStoreGrid({ products, balance }: { products: StoreProduct
                       </span>
                     )}
                   </div>
-                  <div className="p-4 pb-16">
+                  <div className="p-4 pb-2">
                     {product.category && <p className="text-xs font-medium capitalize text-slate-400">{product.category.toLowerCase()}</p>}
                     <h3 className="mt-0.5 line-clamp-2 text-sm font-semibold text-slate-900">{product.name}</h3>
+                    <p className="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-slate-500">
+                      {product.description?.trim() || "Aucune description disponible."}
+                    </p>
+                    {product.sellerName && (
+                      <p className="mt-2 truncate text-xs text-slate-400">Vendu par {product.sellerName}</p>
+                    )}
                   </div>
                 </button>
-                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 p-4">
-                  <p className="font-display text-lg font-bold tabular-nums text-teal-700">{pts(product.price)}</p>
+                <div className="mt-auto flex items-center justify-between gap-2 p-4 pt-3">
+                  <div>
+                    <p className="font-display text-lg font-bold tabular-nums text-teal-700">{pts(product.price)}</p>
+                    <p className="text-xs text-slate-500">
+                      {product.stock} disponible{product.stock === 1 ? "" : "s"}
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => addToCart(product)}
