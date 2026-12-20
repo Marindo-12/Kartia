@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getStoreProductImageCandidates } from "@/lib/storeImages";
 import {
   AlertCircle,
   CheckCircle2,
@@ -37,25 +38,6 @@ type OrderItem = { productId: string; quantity: number };
 const nf = new Intl.NumberFormat("fr-FR");
 const pts = (n: number) => `${nf.format(n)} pts`;
 
-function slugify(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-}
-
-/** Images dans /public/images/store/ : accepte URL, chemin absolu, nom de fichier, ou déduit du nom du produit. */
-function resolveImage(product: StoreProduct) {
-  const first = product.images[0];
-  if (first) {
-    if (first.startsWith("http") || first.startsWith("/")) return first;
-    return `/images/store/${first}`;
-  }
-  return `/images/store/store_${slugify(product.name)}.png`;
-}
-
 /**
  * ⚠️ POINT D'INTÉGRATION : adaptez cette fonction à votre API d'achat existante
  * (celle utilisée par StoreProductList). Elle doit lever une Error si l'achat échoue.
@@ -86,9 +68,10 @@ function useOverlay(open: boolean, onClose: () => void) {
 }
 
 function ProductImage({ product, className = "" }: { product: StoreProduct; className?: string }) {
-  const [failed, setFailed] = useState(false);
-  const src = resolveImage(product);
-  if (failed) {
+  const [failedSources, setFailedSources] = useState<string[]>([]);
+  const candidates = getStoreProductImageCandidates(product);
+  const src = candidates.find((candidate) => !failedSources.includes(candidate));
+  if (!src) {
     return (
       <div className={`grid place-items-center text-slate-300 ${className}`}>
         <ShoppingBag size={40} strokeWidth={1.4} />
@@ -98,13 +81,14 @@ function ProductImage({ product, className = "" }: { product: StoreProduct; clas
   return (
     <div className={`relative ${className}`}>
       <Image
+        key={src}
         src={src}
         alt={product.name}
         fill
         unoptimized
         sizes="(min-width: 1024px) 320px, (min-width: 640px) 45vw, 90vw"
         className="object-contain p-4"
-        onError={() => setFailed(true)}
+        onError={() => setFailedSources((failed) => [...failed, src])}
       />
     </div>
   );
