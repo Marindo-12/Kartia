@@ -1,10 +1,11 @@
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
+import { Wallet } from "lucide-react";
 import { StoreProductList } from "@/components/StoreProductList";
 import { getUserBalance } from "@/lib/meritScore";
 import { StudentShell, StudentPageHeading } from "@/components/student/StudentShell";
-import { StudentStoreGrid } from "@/components/student/StudentStoreGrid";
+import { StudentStoreGrid, type StoreProduct } from "@/components/student/StudentStoreGrid";
 
 interface SessionUser {
   id: string;
@@ -23,9 +24,7 @@ export default async function StorePage() {
   const userId = (session.user as SessionUser).id;
 
   const [user, balanceData] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-    }),
+    prisma.user.findUnique({ where: { id: userId } }),
     getUserBalance(userId),
   ]);
 
@@ -44,10 +43,46 @@ export default async function StorePage() {
   });
 
   if (user.role === "STUDENT") {
-    return <StudentShell active="/store" name={user.name} email={user.email} points={balanceData.points}>
-      <StudentPageHeading eyebrow="Vie du campus" title="Campus store" description="Découvrez les produits et services réellement proposés par les vendeurs autorisés du campus." action={<div className="student-balance-chip"><span>Solde disponible</span><strong>{new Intl.NumberFormat("fr-FR").format(balanceData.points)} pts</strong></div>} />
-      <StudentStoreGrid products={products} balance={balanceData.points} />
-    </StudentShell>;
+    // Données sérialisables uniquement (le composant client ne reçoit pas l'objet Prisma complet)
+    const storeProducts: StoreProduct[] = products.map((p) => ({
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      stock: p.stock,
+      category: p.category ?? null,
+      images: p.images ?? [],
+      description: (p as { description?: string | null }).description ?? null,
+      sellerName: p.seller?.name ?? null,
+    }));
+
+    return (
+      <StudentShell
+        active="/store"
+        name={user.name ?? "Étudiant"}
+        email={user.email ?? ""}
+        points={balanceData.points}
+      >
+        <StudentPageHeading
+          eyebrow="Vie du campus"
+          title="Boutique campus"
+          description="Découvrez les produits et services proposés par les vendeurs autorisés du campus, et payez avec vos points."
+          action={
+            <div className="inline-flex items-center gap-3 rounded-xl border border-teal-100 bg-teal-50 px-4 py-2.5">
+              <span className="grid size-9 place-items-center rounded-lg bg-white text-teal-700 shadow-sm">
+                <Wallet size={18} />
+              </span>
+              <div className="leading-tight">
+                <p className="text-xs font-medium text-teal-800">Solde disponible</p>
+                <p className="font-display text-lg font-bold tabular-nums text-teal-900">
+                  {new Intl.NumberFormat("fr-FR").format(balanceData.points)} pts
+                </p>
+              </div>
+            </div>
+          }
+        />
+        <StudentStoreGrid products={storeProducts} balance={balanceData.points} />
+      </StudentShell>
+    );
   }
 
   return (
