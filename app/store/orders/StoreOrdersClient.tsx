@@ -145,6 +145,18 @@ export function StoreOrdersClient({ purchases, sales }: StoreOrdersClientProps) 
     }
   };
 
+  const handleReceipt = async (order: OrderWithRelations) => {
+    try {
+      const res = await fetch(`/api/store/orders/${order.id}/receipt`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Could not issue receipt");
+      const url = `${window.location.origin}/api/store/receipts/${order.id}/verify?signature=${data.receipt.signature}`;
+      window.prompt("Signed payment receipt verification link:", url);
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "Could not issue receipt" });
+    }
+  };
+
   const renderOrderCard = (order: OrderWithRelations, isPurchase: boolean) => {
     const status = order.deliveryStatus;
     const product = order.product;
@@ -182,13 +194,20 @@ export function StoreOrdersClient({ purchases, sales }: StoreOrdersClientProps) 
                 </div>
               </div>
               <div className="text-right flex-shrink-0">
-                <p className="text-lg font-bold text-green-600 dark:text-green-400">{product?.price} pts</p>
+                <p className="text-lg font-bold text-green-600 dark:text-green-400">{order.total} pts</p>
+                <p className="text-xs text-zinc-500">{order.quantity} x {product?.price} pts</p>
+                <p className="text-[11px] text-zinc-400">Ref. {order.id}</p>
                 <p className="text-xs text-zinc-400 dark:text-zinc-500">{new Date(order.createdAt).toLocaleDateString()}</p>
               </div>
             </div>
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2 pt-4 border-t border-zinc-100 dark:border-zinc-700">
+            {isPurchase && (
+              <button onClick={() => handleReceipt(order)} className="px-3 py-1.5 rounded-lg border border-teal-200 text-sm text-teal-800 hover:bg-teal-50 dark:border-teal-800 dark:text-teal-300 dark:hover:bg-teal-950/40">
+                Payment receipt
+              </button>
+            )}
             {canMarkDelivered && (
               <button
                 onClick={() => handleMarkDelivered(order)}

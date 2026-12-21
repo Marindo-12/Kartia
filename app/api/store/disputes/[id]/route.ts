@@ -100,6 +100,8 @@ export async function PATCH(
       if (changed.count !== 1) throw new Error("Dispute already resolved");
 
       if (action === "resolve_buyer") {
+        const existingRefund = await tx.transaction.findFirst({ where: { source: "REFUND", metadata: { path: ["orderId"], equals: dispute.orderId } }, select: { id: true } });
+        if (existingRefund) throw new Error("Order refund was already recorded");
         await tx.transaction.create({ data: {
           userId: dispute.order.userId, amount: dispute.order.total, type: "REFUND", source: "REFUND",
           note: `Dispute refund for order ${dispute.orderId}`,
@@ -110,11 +112,15 @@ export async function PATCH(
       } else if (action === "resolve_seller") {
         await tx.order.update({ where: { id: dispute.orderId }, data: { deliveryStatus: "CONFIRMED", deliveryConfirmedAt: new Date() } });
         const sellerAmount = dispute.order.total - dispute.order.commission;
-        if (sellerAmount > 0) await tx.transaction.create({ data: {
+        if (sellerAmount > 0) {
+          const existingPayout = await tx.transaction.findFirst({ where: { source: "PEER_TRANSFER", metadata: { path: ["orderId"], equals: dispute.orderId } }, select: { id: true } });
+          if (existingPayout) throw new Error("Order payout was already recorded");
+          await tx.transaction.create({ data: {
           userId: dispute.order.product.sellerId, amount: sellerAmount, type: "PEER_SALE", source: "PEER_TRANSFER",
           validationMethod: "PEER_AGREEMENT", note: `Sale payout for order ${dispute.orderId}`,
           metadata: { orderId: dispute.orderId, commission: dispute.order.commission },
-        } });
+          } });
+        }
       } else {
         await tx.order.update({ where: { id: dispute.orderId }, data: { deliveryStatus: "PENDING" } });
       }

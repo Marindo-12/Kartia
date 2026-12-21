@@ -75,13 +75,13 @@ export default function StoreSellClient({ listings }: { listings: Listing[] }) {
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
       <header className="bg-white dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Sell on Marketplace</h1>
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Vendre un produit</h1>
           <nav className="flex items-center gap-3">
             <a href="/store" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
-              Browse Store
+              Boutique
             </a>
             <a href="/store/orders" className="text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400">
-              My Orders
+              Mes achats et ventes
             </a>
           </nav>
         </div>
@@ -89,7 +89,7 @@ export default function StoreSellClient({ listings }: { listings: Listing[] }) {
 
       <main className="max-w-3xl mx-auto px-4 py-8">
         <div className="bg-white dark:bg-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-700 p-6">
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-2">Create New Listing</h2>
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-white mb-2">Créer une annonce</h2>
           <p className="text-zinc-500 dark:text-zinc-400 mb-6">
             List your items for other students to buy. Student listings have a 5% commission fee.
           </p>
@@ -211,7 +211,7 @@ export default function StoreSellClient({ listings }: { listings: Listing[] }) {
               disabled={submitting}
               className="w-full py-3 px-4 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              {submitting ? "Creating Listing..." : "Create Listing"}
+              {submitting ? "Creating Listing..." : "Submit listing"}
             </button>
           </form>
         </div>

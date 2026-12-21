@@ -25,7 +25,6 @@ export default async function StoreOrdersPage() {
       where: { userId },
       include: {
         product: {
-          select: { id: true, name: true, price: true, images: true, category: true, sellerId: true },
           include: {
             seller: { select: { id: true, name: true, email: true } },
           },

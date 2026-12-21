@@ -42,7 +42,14 @@ export async function POST(request: Request) {
     // Listing type and moderation are derived from the authenticated account, never from client input.
     const isStudentListing = user.role === "STUDENT";
     const moderationStatus = isStudentListing ? "PENDING" : "APPROVED";
-    const safeImages = Array.isArray(images) ? images.filter((image): image is string => typeof image === "string").slice(0, 5) : [];
+    if (!Array.isArray(images) || images.length > 5) {
+      return NextResponse.json({ error: "Add up to five product images" }, { status: 400 });
+    }
+    const allowedImage = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/;
+    if (images.some((image) => typeof image !== "string" || image.length > 1_500_000 || !allowedImage.test(image))) {
+      return NextResponse.json({ error: "Images must be JPEG, PNG, or WebP and under 1 MB each" }, { status: 400 });
+    }
+    const safeImages = images as string[];
 
     const product = await prisma.product.create({
       data: {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Product } from "@prisma/client";
 
 interface StoreProductListProps {
-  products: (Product & { seller: any })[];
+  products: (Product & { seller: { id: string; name: string | null } | null })[];
   userBalance: number;
   userId: string;
 }
@@ -23,7 +23,7 @@ export function StoreProductList({ products, userBalance, userId }: StoreProduct
   const [filter, setFilter] = useState<"all" | "official" | "student">("all");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
-  const handleBuy = async (product: Product & { seller: any }) => {
+  const handleBuy = async (product: Product & { seller: { id: string; name: string | null } | null }) => {
     setBuying(product.id);
     setMessage(null);
 
@@ -31,7 +31,7 @@ export function StoreProductList({ products, userBalance, userId }: StoreProduct
       const res = await fetch("/api/store/buy", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: product.id, userId }),
+        body: JSON.stringify({ items: [{ productId: product.id, quantity: 1 }] }),
       });
 
       const data = await res.json();
@@ -168,7 +168,7 @@ export function StoreProductList({ products, userBalance, userId }: StoreProduct
               {product.isStudentListing && product.seller && (
                 <div className="flex items-center gap-2 mb-3 p-2 bg-zinc-50 dark:bg-zinc-700/50 rounded-lg">
                   <div className="w-6 h-6 rounded-full bg-purple-600 flex items-center justify-center text-white text-xs font-medium">
-                    {product.seller.name.charAt(0)}
+                    {(product.seller.name ?? "?").charAt(0)}
                   </div>
                   <span className="text-xs text-zinc-600 dark:text-zinc-400">Sold by {product.seller.name}</span>
                 </div>

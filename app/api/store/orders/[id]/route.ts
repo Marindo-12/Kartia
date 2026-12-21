@@ -120,6 +120,8 @@ export async function PATCH(
         if (updated.count !== 1) throw new Error("Order state changed; reload and try again");
         const sellerAmount = order.total - order.commission;
         if (sellerAmount > 0) {
+          const existingPayout = await tx.transaction.findFirst({ where: { source: "PEER_TRANSFER", metadata: { path: ["orderId"], equals: order.id } }, select: { id: true } });
+          if (existingPayout) throw new Error("Order payout was already recorded");
           await tx.transaction.create({
             data: {
               userId: order.product.sellerId, amount: sellerAmount, type: "PEER_SALE",
