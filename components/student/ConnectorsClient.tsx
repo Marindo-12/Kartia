@@ -231,7 +231,7 @@ export function ConnectorsClient({ connections }: { connections: Connection[] })
 
   return (
     <div className="space-y-6">
-      {connections.length === 0 && (
+     {/*  {connections.length === 0 && (
         <div className="flex gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-amber-900">
           <ShieldAlert size={20} className="mt-0.5 shrink-0" aria-hidden />
           <div>
@@ -244,13 +244,12 @@ export function ConnectorsClient({ connections }: { connections: Connection[] })
         </div>
       )}
 
-      {/* Indicateurs */}
       <section aria-label="Résumé des connecteurs" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Applications connectées" hint="OAuth et API" icon={Plug} tone="emerald" value={`${active.length} / ${CATALOG.length}`} badge="Actives" />
         <Kpi label="Points gagnés (30 j)" hint="Commits, problèmes, builds" icon={Zap} tone="emerald" value={`+${new Intl.NumberFormat("fr-FR").format(points)}`} badge="pts vérifiés" />
         <Kpi label="Dernière synchronisation" hint="Flux d’activité" icon={Clock3} value={timeAgo(lastSync, now)} badge={lastSync ? "À jour" : "Jamais"} />
         <Kpi label="Alertes de synchro" hint="Réauthentification requise" icon={AlertCircle} tone={expired.length ? "rose" : "slate"} value={String(expired.length)} badge={expiredNames || "Aucune"} />
-      </section>
+      </section> */}
 
       {/* Recherche + filtres */}
       <section aria-label="Recherche et filtres" className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">

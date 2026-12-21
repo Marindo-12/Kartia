@@ -1,9 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { navLinks } from "@/data/welcome";
+import { auth } from "@/lib/auth";
 import "./site-nav.css";
 
-export default function SiteNav() {
+export default async function SiteNav() {
+  const session = await auth();
   return (
     <nav className="site-nav" aria-label="Navigation principale">
       <a className="logo" href="#top">
@@ -19,8 +21,11 @@ export default function SiteNav() {
         ))}
       </div>
       <div className="nav-actions">
-        <Link className="btn btn-login mag" href="/login" scroll={false}>Se connecter</Link>
-        <a className="btn mag" href="#contact">Demander une démo</a>
+        {session?.user ? (
+          <Link className="btn mag" href="/dashboard">Dashboard</Link>
+        ) : (
+          <Link className="btn mag" href="/login" scroll={false}>Se connecter</Link>
+        )}
       </div>
     </nav>
   );

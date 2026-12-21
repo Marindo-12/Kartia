@@ -219,7 +219,7 @@ export function StudentShell({
   ].join(" ")}
 >
   <Link
-    href="/dashboard"
+    href="/"
     aria-label="Kartia – tableau de bord étudiant"
     className={[
       "flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900",

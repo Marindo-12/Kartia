@@ -28,22 +28,6 @@
   white-space: nowrap;
 }
 
-.site-nav .btn-login {
-  background: rgba(255, 255, 255, .08);
-  color: #fff;
-  border-color: rgba(255, 255, 255, .3);
-  box-shadow: none;
-  backdrop-filter: blur(12px);
-}
-
-.site-nav .btn-login::before {
-  background: #fff;
-}
-
-.site-nav .btn-login:hover {
-  color: #000;
-}
-
 .site-nav :is(a, button):focus-visible {
   outline: 2px solid #fff;
   outline-offset: 4px;
