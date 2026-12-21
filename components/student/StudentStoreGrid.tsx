@@ -45,6 +45,7 @@ export type StoreProduct = {
   description: string | null;
   sellerName: string | null;
   sellerId: string;
+  moderationStatus: string;
 };
 
 type OrderItem = { productId: string; quantity: number };
@@ -73,10 +74,6 @@ type ReceiptData = {
 const nf = new Intl.NumberFormat("fr-FR");
 const pts = (n: number) => `${nf.format(n)} pts`;
 
-/**
- * POINT D'INTÉGRATION : adaptez cette fonction à votre API d'achat existante
- * (celle utilisée par StoreProductList). Elle doit lever une Error si l'achat échoue.
- */
 async function submitOrder(items: OrderItem[]) {
   const res = await fetch("/api/store/buy", {
     method: "POST",
@@ -88,11 +85,15 @@ async function submitOrder(items: OrderItem[]) {
   return data.orders as Array<{ id: string }>;
 }
 
-/** Échap ferme + blocage du scroll de la page pendant qu'un panneau est ouvert. */
+/** Échap ferme + blocage du scroll. onClose est stocké dans une ref pour éviter
+ *  de ré-enregistrer l'écouteur à chaque rendu. */
 function useOverlay(open: boolean, onClose: () => void) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     document.addEventListener("keydown", onKey);
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -100,7 +101,7 @@ function useOverlay(open: boolean, onClose: () => void) {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previous;
     };
-  }, [open, onClose]);
+  }, [open]);
 }
 
 function ProductImage({ product, className = "" }: { product: StoreProduct; className?: string }) {
@@ -154,6 +155,9 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
   async function openPurchases() {
     setPurchasesOpen(true);
     setPurchasesError(null);
+    setReceiptError(null);
+    setPurchasesLoading(true);
+    setPurchases([]);
     try {
       const response = await fetch("/api/store/orders?type=purchases");
       const data = await response.json();
@@ -161,18 +165,23 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
       setPurchases(data.orders ?? []);
     } catch (error) {
       setPurchasesError(error instanceof Error ? error.message : "Impossible de charger vos achats");
+    } finally {
+      setPurchasesLoading(false);
     }
   }
 
   async function downloadReceipt(order: PurchaseOrder) {
     try {
       setReceiptError(null);
+      setDownloadingId(order.id);
       const response = await fetch(`/api/store/orders/${order.id}/receipt`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Certificat indisponible");
       await generateCertificatePDF(order, data.receipt as ReceiptData);
     } catch (error) {
       setReceiptError(error instanceof Error ? error.message : "Certificat indisponible");
+    } finally {
+      setDownloadingId(null);
     }
   }
 
@@ -229,7 +238,7 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
     const orders = await submitOrder(items);
     setLastOrderIds(orders.map((order) => order.id));
     setCart({});
-    router.refresh(); // met à jour le solde et le stock
+    router.refresh();
   }
 
   return (
@@ -269,12 +278,22 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setSellOpen(true)}
+            onClick={() => {
+              setQuery("");
+              setCategory("all");
+              setSellOpen(true);
+            }}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
           >
             <Store size={16} />
             Vendre un produit
           </button>
+          <Link
+            href="/store/sell"
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            Mes annonces
+          </Link>
           <button
             type="button"
             onClick={openPurchases}
@@ -321,6 +340,11 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
                         Plus que {product.stock}
                       </span>
                     )}
+                    {isOwnProduct && product.moderationStatus === "PENDING" && (
+                      <span className="absolute right-3 top-3 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                        En attente de validation
+                      </span>
+                    )}
                   </div>
                   <div className="p-4 pb-2">
                     {product.category && <p className="text-xs font-medium capitalize text-slate-400">{product.category.toLowerCase()}</p>}
@@ -330,6 +354,9 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
                     </p>
                     {product.sellerName && (
                       <p className="mt-2 truncate text-xs text-slate-400">Vendu par {product.sellerName}</p>
+                    )}
+                    {isOwnProduct && product.moderationStatus === "PENDING" && (
+                      <p className="mt-2 text-xs font-medium text-amber-700">Visible uniquement par vous jusqu’à son approbation.</p>
                     )}
                   </div>
                 </button>
@@ -343,7 +370,7 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
                   <button
                     type="button"
                     onClick={() => addToCart(product)}
-                    disabled={isOwnProduct || inCart >= product.stock}
+                    disabled={isOwnProduct || product.moderationStatus !== "APPROVED" || inCart >= product.stock}
                     aria-label={`Ajouter ${product.name} au panier`}
                     className="grid size-9 place-items-center rounded-lg bg-teal-50 text-teal-700 outline-none transition-colors hover:bg-teal-100 focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -364,7 +391,7 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
         </div>
       )}
 
-      {/* Popup produit (centré) */}
+      {/* Popup produit */}
       {selected && (
         <ProductModal
           key={selected.id}
@@ -378,23 +405,21 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
         />
       )}
 
-      {/* Vendre un produit */}
       {sellOpen && <SellModal onClose={() => setSellOpen(false)} />}
 
-      {/* Mes achats */}
       {purchasesOpen && (
         <PurchasesModal
           orders={purchases}
+          loading={purchasesLoading}
           error={purchasesError}
           receiptError={receiptError}
+          downloadingId={downloadingId}
           onDownloadReceipt={downloadReceipt}
+          onRetry={openPurchases}
           onClose={() => setPurchasesOpen(false)}
         />
       )}
-          loading={purchasesLoading}
 
-      {/* Panier */}
-          downloadingId={downloadingId}
       <CartDrawer
         open={cartOpen}
         onClose={() => setCartOpen(false)}
@@ -408,7 +433,6 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
         orderIds={lastOrderIds}
       />
 
-      {/* Notification */}
       {notice && (
         <div role="status" className="fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-full bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg">
           {notice}
@@ -500,13 +524,29 @@ function PurchasesModal({
           </button>
         </div>
 
-        {error && (
-          <p role="alert" className="mt-4 flex items-center gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
-            <AlertCircle size={16} className="shrink-0" /> {error}
-          </p>
+        {loading && (
+          <div className="mt-8 grid place-items-center pb-6 text-center">
+            <Loader2 size={32} className="animate-spin text-teal-700" />
+            <p className="mt-3 text-sm text-slate-500">Chargement de vos achats…</p>
+          </div>
         )}
 
-        {!error && orders.length === 0 && (
+        {!loading && error && (
+          <div className="mt-4">
+            <p role="alert" className="flex items-center gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
+              <AlertCircle size={16} className="shrink-0" /> {error}
+            </p>
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-2 text-sm font-medium text-teal-700 hover:text-teal-900"
+            >
+              Réessayer
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && orders.length === 0 && (
           <div className="mt-8 grid place-items-center pb-6 text-center">
             <Package size={36} className="text-slate-300" />
             <p className="mt-3 text-sm font-medium text-slate-700">Aucun achat enregistré pour le moment.</p>
@@ -571,7 +611,7 @@ function PurchasesModal({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Popup produit (centré, avec icônes)                                       */
+/*  Popup produit                                                             */
 /* -------------------------------------------------------------------------- */
 
 function QuantityStepper({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
@@ -615,9 +655,15 @@ function ProductModal({
   const total = product.price * qty;
   const missing = total - balance;
   const canAfford = missing <= 0;
-  const maxAddable = Math.max(1, product.stock - inCart);
+  const maxBuyNow = Math.max(1, product.stock);
+  const maxAddable = Math.max(0, product.stock - inCart);
   const isOwnProduct = product.sellerId === userId;
+  const isPendingProduct = isOwnProduct && product.moderationStatus === "PENDING";
   const lowStock = product.stock <= 3;
+
+  useEffect(() => {
+    setQty((q) => Math.min(Math.max(1, q), maxBuyNow));
+  }, [maxBuyNow]);
 
   async function buy() {
     setStatus("pending");
@@ -642,7 +688,6 @@ function ProductModal({
         tabIndex={-1}
         className="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl outline-none"
       >
-        {/* Accent bar */}
         <div className="absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-400" aria-hidden />
 
         <button
@@ -655,7 +700,6 @@ function ProductModal({
         </button>
 
         {status === "done" ? (
-          /* ------------------------- État succès ------------------------- */
           <div className="flex flex-col items-center px-6 py-12 text-center sm:px-12">
             <span className="relative grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-600">
               <span className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-20 motion-safe:animate-ping" aria-hidden />
@@ -701,9 +745,7 @@ function ProductModal({
             </div>
           </div>
         ) : (
-          /* ------------------------ Détail produit ------------------------ */
           <div className="grid md:grid-cols-[1.05fr_1fr]">
-            {/* Visuel */}
             <div className="relative bg-gradient-to-b from-slate-50 to-slate-100">
               <ProductImage product={product} className="aspect-square h-full min-h-64 w-full md:aspect-auto" />
               {product.category && (
@@ -722,7 +764,6 @@ function ProductModal({
               </span>
             </div>
 
-            {/* Contenu */}
             <div className="flex flex-col p-6 sm:p-8">
               <h2 id="product-title" className="pr-8 font-display text-2xl font-bold tracking-tight text-slate-900">
                 {product.name}
@@ -741,7 +782,12 @@ function ProductModal({
                 {product.description || "Aucune description fournie pour ce produit."}
               </p>
 
-              {/* Infos avec icônes */}
+              {isPendingProduct && (
+                <p role="status" className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  Cette annonce est visible uniquement par vous jusqu’à son approbation.
+                </p>
+              )}
+
               <div className="mt-5 grid grid-cols-2 gap-3">
                 <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700">
@@ -767,7 +813,7 @@ function ProductModal({
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Qté</span>
-                    <QuantityStepper value={qty} max={maxAddable} onChange={(n) => setQty(Math.max(1, Math.min(maxAddable, n)))} />
+                    <QuantityStepper value={qty} max={maxBuyNow} onChange={(n) => setQty(Math.max(1, Math.min(maxBuyNow, n)))} />
                   </div>
                   <p className="font-display text-2xl font-bold tabular-nums text-teal-700">{pts(total)}</p>
                 </div>
@@ -795,8 +841,8 @@ function ProductModal({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onAdd(qty)}
-                    disabled={isOwnProduct || inCart >= product.stock}
+                    onClick={() => onAdd(Math.min(qty, maxAddable))}
+                    disabled={isOwnProduct || maxAddable <= 0}
                     aria-label="Ajouter au panier"
                     title="Ajouter au panier"
                     className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
@@ -839,13 +885,18 @@ function CartDrawer({
 }) {
   const [status, setStatus] = useState<"idle" | "pending" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
+
+  function close() {
+    setStatus("idle");
+    setError(null);
+    onClose();
+  }
+
   useOverlay(open, close);
 
   const missing = total - balance;
   const canCheckout = lines.length > 0 && missing <= 0 && status !== "pending";
 
-  // Ne rien rendre quand le panier est fermé : évite les soucis
-  // d'accessibilité (aria-hidden + éléments focalisables) et de scroll.
   if (!open) return null;
 
   async function checkout() {
@@ -858,12 +909,6 @@ function CartDrawer({
       setError(e instanceof Error ? e.message : "L'achat a échoué.");
       setStatus("idle");
     }
-  }
-
-  function close() {
-    setStatus("idle");
-    setError(null);
-    onClose();
   }
 
   return (

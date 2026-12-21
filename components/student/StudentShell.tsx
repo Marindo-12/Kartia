@@ -1,14 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import {
   ArrowDownUp,
   Award,
   ChevronRight,
+  Coins,
   CreditCard,
+  Flame,
   Gauge,
+  History,
+  Loader2,
+  LogOut,
   Menu,
   Plug,
   Settings2,
@@ -30,6 +35,14 @@ type NavItem = {
 };
 
 type NavGroup = { title: string; items: NavItem[] };
+
+export type LatestTransaction = {
+  id: string;
+  amount: number;
+  label: string;
+  source: string;
+  createdAt: string;
+};
 
 const NAV_GROUPS: NavGroup[] = [
   {
@@ -75,8 +88,21 @@ function getInitials(name: string) {
   return letters || "K";
 }
 
+const nf = new Intl.NumberFormat("fr-FR");
+
+function formatTxDate(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
 /* -------------------------------------------------------------------------- */
-/*  Collapse icon (your SVG)                                                  */
+/*  Collapse icon                                                             */
 /* -------------------------------------------------------------------------- */
 
 function CollapseIcon({ className }: { className?: string }) {
@@ -146,6 +172,158 @@ function ThemeToggle() {
 }
 
 /* -------------------------------------------------------------------------- */
+/*  Header points widget with hover history                                   */
+/* -------------------------------------------------------------------------- */
+
+function HeaderPointsWidget({
+  points,
+  meritScore,
+  levelLabel,
+  levelClassName,
+  streak,
+  latestTransactions,
+}: {
+  points: number;
+  meritScore?: number;
+  levelLabel?: string;
+  levelClassName?: string;
+  streak?: number;
+  latestTransactions?: LatestTransaction[];
+}) {
+  const transactions = latestTransactions ?? [];
+
+  return (
+    <div className="group relative">
+      <Link
+        href="/dashboard#ledger"
+        aria-label={`Solde : ${nf.format(points)} points. Voir l'historique.`}
+        className="flex h-10 items-center gap-2 rounded-xl border border-teal-200/80 bg-gradient-to-r from-teal-50 to-emerald-50 px-2.5 text-sm font-semibold text-teal-900 shadow-sm outline-none transition-all hover:border-teal-300 hover:shadow-md focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-teal-900 dark:from-teal-950/80 dark:to-emerald-950/60 dark:text-teal-100 dark:hover:border-teal-800"
+      >
+        <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-teal-700 text-white shadow-sm dark:bg-teal-600">
+          <Coins size={15} />
+        </span>
+        <span className="flex items-baseline gap-1">
+          <span className="tabular-nums">{nf.format(points)}</span>
+          <span className="text-xs font-medium text-teal-600 dark:text-teal-300">pts</span>
+        </span>
+      </Link>
+
+      {/* Hover card (avec pont invisible pt-2 pour éviter la perte de survol) */}
+      <div className="invisible absolute right-0 top-full z-50 w-80 translate-y-1 pt-2 opacity-0 transition-all duration-200 ease-out group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-slate-900">
+          {/* Résumé */}
+          <div className="border-b border-slate-100 bg-gradient-to-br from-teal-50/80 to-white p-4 dark:border-slate-800 dark:from-teal-950/40 dark:to-slate-900">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Solde disponible</p>
+                <p className="mt-0.5 font-display text-2xl font-bold tabular-nums text-teal-800 dark:text-teal-200">
+                  {nf.format(points)} <span className="text-sm font-medium text-teal-600 dark:text-teal-400">pts</span>
+                </p>
+              </div>
+              {levelLabel && (
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+                    levelClassName ?? "bg-slate-100 text-slate-700 ring-slate-300"
+                  }`}
+                >
+                  {levelLabel}
+                </span>
+              )}
+            </div>
+
+            <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
+              {meritScore !== undefined && (
+                <div className="flex items-center gap-2 rounded-lg bg-white/80 px-2.5 py-2 ring-1 ring-slate-200/70 dark:bg-slate-900/70 dark:ring-slate-700">
+                  <Award size={14} className="shrink-0 text-amber-500" />
+                  <span className="text-slate-500 dark:text-slate-400">Mérite</span>
+                  <strong className="ml-auto tabular-nums text-slate-900 dark:text-white">
+                    {nf.format(meritScore)}
+                  </strong>
+                </div>
+              )}
+              {streak !== undefined && (
+                <div className="flex items-center gap-2 rounded-lg bg-white/80 px-2.5 py-2 ring-1 ring-slate-200/70 dark:bg-slate-900/70 dark:ring-slate-700">
+                  <Flame size={14} className="shrink-0 text-rose-500" />
+                  <span className="text-slate-500 dark:text-slate-400">Série</span>
+                  <strong className="ml-auto tabular-nums text-slate-900 dark:text-white">
+                    {streak} j
+                  </strong>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Dernier historique */}
+          <div className="p-4">
+            <div className="mb-2.5 flex items-center justify-between">
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                <History size={13} className="text-teal-600" />
+                Dernier historique
+              </p>
+              <Link
+                href="/dashboard#ledger"
+                className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-900 dark:text-teal-400 dark:hover:text-teal-200"
+              >
+                Tout voir <ChevronRight size={12} />
+              </Link>
+            </div>
+
+            {transactions.length > 0 ? (
+              <ul className="space-y-2">
+                {transactions.slice(0, 3).map((tx) => {
+                  const positive = tx.amount >= 0;
+                  return (
+                    <li
+                      key={tx.id}
+                      className="flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/50"
+                    >
+                      <span
+                        className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ${
+                          positive
+                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                            : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+                        }`}
+                        aria-hidden
+                      >
+                        {positive ? "+" : "−"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                          {tx.label}
+                        </p>
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-slate-500">
+                          <span className="capitalize">{tx.source.replaceAll("_", " ").toLowerCase()}</span>
+                          <span aria-hidden>·</span>
+                          <span>{formatTxDate(tx.createdAt)}</span>
+                        </p>
+                      </div>
+                      <strong
+                        className={`shrink-0 text-xs font-bold tabular-nums ${
+                          positive
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {positive ? "+" : "−"}
+                        {nf.format(Math.abs(tx.amount))}
+                      </strong>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                Aucune transaction récente.
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
 /*  Shell                                                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -155,22 +333,33 @@ export function StudentShell({
   name,
   email,
   points,
+  meritScore,
+  levelLabel,
+  levelClassName,
+  streak,
+  latestTransactions,
 }: {
   children: ReactNode;
   active?: string;
   name: string;
   email: string;
   points?: number;
+  meritScore?: number;
+  levelLabel?: string;
+  levelClassName?: string;
+  streak?: number;
+  latestTransactions?: LatestTransaction[];
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const initials = useMemo(() => getInitials(name), [name]);
 
   const isActive = (href: string) => (active ? active === href : matchesPath(href, pathname));
   const currentLabel = ALL_ITEMS.find((item) => isActive(item.href))?.label ?? "Dashboard";
 
-  // Persist collapsed state
   useEffect(() => {
     const stored = localStorage.getItem("kartia-sidebar-collapsed");
     if (stored === "true") setCollapsed(true);
@@ -196,6 +385,20 @@ export function StudentShell({
     };
   }, [mobileOpen]);
 
+  async function handleLogout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      // Adaptez ici si vous utilisez NextAuth (signOut) ou une route dédiée.
+      await fetch("/api/auth/signout", { method: "POST", credentials: "include" }).catch(() => null);
+      await fetch("/api/logout", { method: "POST", credentials: "include" }).catch(() => null);
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setLoggingOut(false);
+    }
+  }
+
   const sidebarWidth = collapsed ? "w-[76px]" : "w-72";
   const contentPad = collapsed ? "lg:pl-[76px]" : "lg:pl-72";
 
@@ -212,49 +415,48 @@ export function StudentShell({
         ].join(" ")}
       >
         {/* Brand + collapse */}
-<div
-  className={[
-    "flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 dark:border-slate-800",
-    collapsed ? "flex-col justify-center gap-1.5 py-2" : "h-16 flex-row",
-  ].join(" ")}
->
-  <Link
-    href="/"
-    aria-label="Kartia – tableau de bord étudiant"
-    className={[
-      "flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900",
-      collapsed ? "justify-center" : "min-w-0 flex-1",
-    ].join(" ")}
-  >
-    <img
-      src="/images/logob.png"
-      alt="Kartia"
-      className="size-9 shrink-0 rounded-xl object-contain"
-    />
-    {!collapsed && (
-      <span className="flex items-center gap-2 overflow-hidden">
-        <span className="font-[family-name:var(--font-newsreader)] text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Kartia<span className="text-teal-600">.</span>
-        </span>
-        <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-          Campus
-        </span>
-      </span>
-    )}
-  </Link>
+        <div
+          className={[
+            "flex shrink-0 items-center gap-2 border-b border-slate-100 px-3 dark:border-slate-800",
+            collapsed ? "flex-col justify-center gap-1.5 py-2" : "h-16 flex-row",
+          ].join(" ")}
+        >
+          <Link
+            href="/"
+            aria-label="Kartia – tableau de bord étudiant"
+            className={[
+              "flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900",
+              collapsed ? "justify-center" : "min-w-0 flex-1",
+            ].join(" ")}
+          >
+            <img
+              src="/images/logob.png"
+              alt="Kartia"
+              className="size-9 shrink-0 rounded-xl object-contain"
+            />
+            {!collapsed && (
+              <span className="flex items-center gap-2 overflow-hidden">
+                <span className="font-[family-name:var(--font-newsreader)] text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                  Kartia<span className="text-teal-600">.</span>
+                </span>
+                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                  Campus
+                </span>
+              </span>
+            )}
+          </Link>
 
-  {/* Desktop collapse button */}
-  <button
-    type="button"
-    onClick={toggleCollapsed}
-    aria-label={collapsed ? "Déplier la navigation" : "Réduire la navigation"}
-    aria-expanded={!collapsed}
-    title={collapsed ? "Déplier" : "Réduire"}
-    className="hidden size-9 shrink-0 place-items-center rounded-lg text-slate-400 outline-none transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 lg:grid dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-  >
-    <CollapseIcon className={collapsed ? "rotate-180 transition-transform" : "transition-transform"} />
-  </button>
-</div>
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? "Déplier la navigation" : "Réduire la navigation"}
+            aria-expanded={!collapsed}
+            title={collapsed ? "Déplier" : "Réduire"}
+            className="hidden size-9 shrink-0 place-items-center rounded-lg text-slate-400 outline-none transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600 lg:grid dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+          >
+            <CollapseIcon className={collapsed ? "rotate-180 transition-transform" : "transition-transform"} />
+          </button>
+        </div>
 
         {/* Links */}
         <nav aria-label="Navigation principale" className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-4">
@@ -280,7 +482,7 @@ export function StudentShell({
           ))}
         </nav>
 
-        {/* Bottom */}
+        {/* Bottom : Paramètres + Bouton de déconnexion */}
         <div className="shrink-0 border-t border-slate-100 p-2 dark:border-slate-800">
           <NavLink
             item={SETTINGS_ITEM}
@@ -288,21 +490,28 @@ export function StudentShell({
             collapsed={collapsed}
             onNavigate={() => setMobileOpen(false)}
           />
-          <Link
-            href="/settings"
-            className="mt-2 flex items-center gap-3 rounded-xl p-2.5 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-600 dark:hover:bg-slate-800"
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            title={collapsed ? "Se déconnecter" : undefined}
+            className={[
+              "mt-2 flex w-full items-center gap-3 rounded-xl p-2.5 text-sm font-medium outline-none transition-colors",
+              "text-rose-600 hover:bg-rose-50 hover:text-rose-700 focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-60",
+              "dark:text-rose-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-300",
+              collapsed ? "justify-center px-0" : "text-left",
+            ].join(" ")}
           >
-            <Avatar initials={initials} />
-            {!collapsed && (
-              <>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">{name}</span>
-                  <span className="block truncate text-xs text-slate-500 dark:text-slate-400">{email}</span>
-                </span>
-                <ChevronRight size={16} className="shrink-0 text-slate-300 dark:text-slate-600" aria-hidden />
-              </>
+            {loggingOut ? (
+              <Loader2 size={18} className="shrink-0 animate-spin" />
+            ) : (
+              <LogOut size={18} className="shrink-0" />
             )}
-          </Link>
+            {!collapsed && (
+              <span className="flex-1 truncate">{loggingOut ? "Déconnexion…" : "Se déconnecter"}</span>
+            )}
+          </button>
         </div>
       </aside>
 
@@ -344,6 +553,18 @@ export function StudentShell({
               Compte campus actif
             </span>
 
+            {/* Cadre des points avec hover historique */}
+            {points !== undefined && (
+              <HeaderPointsWidget
+                points={points}
+                meritScore={meritScore}
+                levelLabel={levelLabel}
+                levelClassName={levelClassName}
+                streak={streak}
+                latestTransactions={latestTransactions}
+              />
+            )}
+
             <ThemeToggle />
 
             <Link
@@ -353,7 +574,9 @@ export function StudentShell({
             >
               <Settings2 size={18} />
             </Link>
-            <Avatar initials={initials} size="sm" />
+            <Link href="/settings" aria-label={`Profil de ${name}`} className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-teal-600">
+              <Avatar initials={initials} size="sm" />
+            </Link>
           </div>
         </header>
 
@@ -397,10 +620,7 @@ function NavLink({
       ].join(" ")}
     >
       {active && (
-        <span
-          className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-teal-600"
-          aria-hidden
-        />
+        <span className="absolute inset-y-1.5 left-0 w-1 rounded-r-full bg-teal-600" aria-hidden />
       )}
       <Icon
         size={18}
@@ -436,7 +656,7 @@ function Avatar({ initials, size = "md" }: { initials: string; size?: "sm" | "md
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Page components (unchanged, with dark-mode classes added)                */
+/*  Page components                                                           */
 /* -------------------------------------------------------------------------- */
 
 export function StudentPageHeading({

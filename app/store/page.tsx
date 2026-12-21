@@ -35,7 +35,14 @@ export default async function StorePage() {
   const products = await prisma.product.findMany({
     where: {
       stock: { gt: 0 },
-      moderationStatus: "APPROVED",
+      ...(user.role === "STUDENT"
+        ? {
+            OR: [
+              { moderationStatus: "APPROVED" },
+              { moderationStatus: "PENDING", isStudentListing: true, sellerId: user.id },
+            ],
+          }
+        : { moderationStatus: "APPROVED" }),
     },
     include: { seller: true },
     orderBy: { createdAt: "desc" },
@@ -43,7 +50,11 @@ export default async function StorePage() {
 
   if (user.role === "STUDENT") {
     // Données sérialisables uniquement (le composant client ne reçoit pas l'objet Prisma complet)
-    const storeProducts: StoreProduct[] = products.map((p) => ({
+    const approvedProducts = products.filter((product) => product.moderationStatus === "APPROVED");
+    const pendingOwnProducts = products.filter(
+      (product) => product.moderationStatus === "PENDING" && product.sellerId === user.id,
+    );
+    const storeProducts: StoreProduct[] = [...approvedProducts, ...pendingOwnProducts].map((p) => ({
       id: p.id,
       name: p.name,
       price: p.price,
@@ -53,6 +64,7 @@ export default async function StorePage() {
       description: (p as { description?: string | null }).description ?? null,
       sellerName: p.seller?.name ?? null,
       sellerId: p.sellerId,
+      moderationStatus: p.moderationStatus,
     }));
 
     return (
