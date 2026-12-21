@@ -1,21 +1,34 @@
 ﻿"use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getStoreProductImageCandidates } from "@/lib/storeImages";
+import StoreSellClient from "@/app/store/sell/StoreSellClient";
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
+  Clock,
+  Coins,
+  Hash,
   Loader2,
   Minus,
+  Package,
+  PackageCheck,
   Plus,
+  ReceiptText,
   Search,
   ShoppingBag,
   ShoppingCart,
   Store,
+  Tag,
   Trash2,
+  Truck,
+  Wallet,
   X,
+  XCircle,
 } from "lucide-react";
 
 /* -------------------------------------------------------------------------- */
@@ -36,12 +49,26 @@ export type StoreProduct = {
 
 type OrderItem = { productId: string; quantity: number };
 
+export type PurchaseOrder = {
+  id: string;
+  total: number;
+  quantity: number;
+  createdAt: string;
+  deliveryStatus: string;
+  product: {
+    name: string;
+    price: number;
+    description?: string | null;
+    images: string[];
+  };
+};
+
 const nf = new Intl.NumberFormat("fr-FR");
 const pts = (n: number) => `${nf.format(n)} pts`;
 
 /**
- * âš ï¸ POINT D'INTÃ‰GRATION : adaptez cette fonction Ã  votre API d'achat existante
- * (celle utilisÃ©e par StoreProductList). Elle doit lever une Error si l'achat Ã©choue.
+ * POINT D'INTÉGRATION : adaptez cette fonction à votre API d'achat existante
+ * (celle utilisée par StoreProductList). Elle doit lever une Error si l'achat échoue.
  */
 async function submitOrder(items: OrderItem[]) {
   const res = await fetch("/api/store/buy", {
@@ -50,12 +77,11 @@ async function submitOrder(items: OrderItem[]) {
     body: JSON.stringify({ items }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error ?? data?.message ?? "Lâ€™achat a Ã©chouÃ©. RÃ©essayez.");
+  if (!res.ok) throw new Error(data?.error ?? data?.message ?? "L'achat a échoué. Réessayez.");
   return data.orders as Array<{ id: string }>;
-
 }
 
-/** Ã‰chap ferme + blocage du scroll de la page pendant qu'un panneau est ouvert. */
+/** Échap ferme + blocage du scroll de la page pendant qu'un panneau est ouvert. */
 function useOverlay(open: boolean, onClose: () => void) {
   useEffect(() => {
     if (!open) return;
@@ -110,6 +136,47 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
   const [cart, setCart] = useState<Record<string, number>>({});
   const [lastOrderIds, setLastOrderIds] = useState<string[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
+  const [sellOpen, setSellOpen] = useState(false);
+  const [purchasesOpen, setPurchasesOpen] = useState(false);
+  const [receiptError, setReceiptError] = useState<string | null>(null);
+  const [purchases, setPurchases] = useState<PurchaseOrder[]>([]);
+  const [purchasesError, setPurchasesError] = useState<string | null>(null);
+
+  async function openPurchases() {
+    setPurchasesOpen(true);
+    setPurchasesError(null);
+    try {
+      const response = await fetch("/api/store/orders?type=purchases");
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Impossible de charger vos achats");
+      setPurchases(data.orders ?? []);
+    } catch (error) {
+      setPurchasesError(error instanceof Error ? error.message : "Impossible de charger vos achats");
+    }
+  }
+
+  async function downloadReceipt(order: { id: string; product: { name: string } }) {
+    try {
+      setReceiptError(null);
+      const response = await fetch(`/api/store/orders/${order.id}/receipt`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Certificat indisponible");
+      const receipt = data.receipt;
+      const verification = `${location.origin}/api/store/receipts/${order.id}/verify?signature=${receipt.signature}`;
+      const certificate = `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Certificat Kartia</title><style>body{font:16px Arial;color:#17343a;background:#eef3f4;padding:35px}.page{max-width:760px;margin:auto;background:white;border:10px solid #0f766e;padding:50px}.brand{color:#0f766e;letter-spacing:3px;font-weight:bold}h1{font: bold 38px Georgia;margin-top:60px}.row{padding:18px 0;border-bottom:1px solid #dce5e5}.small{font-size:11px;color:#64748b;overflow-wrap:anywhere}.amount{font-size:24px;color:#0f766e;font-weight:bold}.print{position:fixed;right:20px;top:20px;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-weight:bold;cursor:pointer}@media print{body{padding:0;background:white}.page{min-height:90vh}.print{display:none}}</style><button class="print" onclick="window.print()">Enregistrer en PDF</button><main class="page"><div class="brand">KARTIA · CAMPUS</div><h1>Certificat de paiement</h1><p>Ce document confirme l’enregistrement du paiement suivant.</p><div class="row"><b>Produit</b><br>${escapeHtml(order.product.name)}</div><div class="row"><b>Quantité</b><br>${escapeHtml(receipt.quantity)}</div><div class="row"><b>Date</b><br>${escapeHtml(new Date(receipt.purchasedAt).toLocaleString("fr-FR"))}</div><div class="row amount">${escapeHtml(receipt.total)} points</div><div class="row small">Référence unique : ${escapeHtml(order.id)}<br>Signature : ${escapeHtml(receipt.signature)}<br>Vérification : ${escapeHtml(verification)}</div></main></html>`;
+      const blob = new Blob([certificate], { type: "text/html;charset=utf-8" });
+      const downloadUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = downloadUrl;
+      anchor.download = `certificat-kartia-${order.id}.html`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+    } catch (error) {
+      setReceiptError(error instanceof Error ? error.message : "Certificat indisponible");
+    }
+  }
 
   const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const categories = useMemo(
@@ -146,7 +213,7 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
 
   function addToCart(product: StoreProduct, quantity = 1) {
     setCart((prev) => ({ ...prev, [product.id]: Math.min(product.stock, (prev[product.id] ?? 0) + quantity) }));
-    setNotice(`Â« ${product.name} Â» ajoutÃ© au panier`);
+    setNotice(`« ${product.name} » ajouté au panier`);
   }
 
   function setLineQuantity(id: string, quantity: number) {
@@ -164,7 +231,7 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
     const orders = await submitOrder(items);
     setLastOrderIds(orders.map((order) => order.id));
     setCart({});
-    router.refresh(); // met Ã  jour le solde et le stock
+    router.refresh(); // met à jour le solde et le stock
   }
 
   return (
@@ -179,11 +246,11 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Rechercher un produitâ€¦"
+              placeholder="Rechercher un produit…"
               className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm outline-none transition-shadow placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20"
             />
           </label>
-          <div className="flex gap-2 overflow-x-auto pb-1 sm:pb-0" role="tablist" aria-label="CatÃ©gories">
+          <div className="flex gap-2 overflow-x-auto pb-1 sm:pb-0" role="tablist" aria-label="Catégories">
             {["all", ...categories].map((c) => (
               <button
                 key={c}
@@ -201,13 +268,23 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <a
-            href="/store/sell"
-            className="inline-flex h-10 items-center justify-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setSellOpen(true)}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
           >
+            <Store size={16} />
             Vendre un produit
-          </a>
+          </button>
+          <button
+            type="button"
+            onClick={openPurchases}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            <Package size={16} className="text-slate-500" />
+            Mes achats
+          </button>
           <button
             type="button"
             onClick={() => setCartOpen(true)}
@@ -282,14 +359,14 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
       ) : (
         <div className="grid place-items-center rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-16 text-center">
           <Store size={32} className="text-slate-300" />
-          <p className="mt-3 text-sm font-medium text-slate-700">Aucun produit ne correspond Ã  votre recherche</p>
+          <p className="mt-3 text-sm font-medium text-slate-700">Aucun produit ne correspond à votre recherche</p>
           <button type="button" onClick={() => { setQuery(""); setCategory("all"); }} className="mt-2 text-sm font-medium text-teal-700 hover:text-teal-900">
-            RÃ©initialiser les filtres
+            Réinitialiser les filtres
           </button>
         </div>
       )}
 
-      {/* Popup produit (centrÃ©) */}
+      {/* Popup produit (centré) */}
       {selected && (
         <ProductModal
           key={selected.id}
@@ -300,6 +377,20 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
           onClose={() => setSelectedId(null)}
           onAdd={(qty) => { addToCart(selected, qty); setSelectedId(null); }}
           onBuyNow={(qty) => placeOrder([{ productId: selected.id, quantity: qty }])}
+        />
+      )}
+
+      {/* Vendre un produit */}
+      {sellOpen && <SellModal onClose={() => setSellOpen(false)} />}
+
+      {/* Mes achats */}
+      {purchasesOpen && (
+        <PurchasesModal
+          orders={purchases}
+          error={purchasesError}
+          receiptError={receiptError}
+          onDownloadReceipt={downloadReceipt}
+          onClose={() => setPurchasesOpen(false)}
         />
       )}
 
@@ -328,17 +419,137 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Popup produit                                                             */
+/*  Modale "Vendre un produit"                                                */
+/* -------------------------------------------------------------------------- */
+
+function SellModal({ onClose }: { onClose: () => void }) {
+  useOverlay(true, onClose);
+  return (
+    <div
+      className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div className="w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <StoreSellClient embedded listings={[]} onClose={onClose} />
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Modale "Mes achats"                                                       */
+/* -------------------------------------------------------------------------- */
+
+function DeliveryBadge({ status }: { status: string }) {
+  const s = status.toUpperCase();
+  const base = "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold";
+  if (s === "DELIVERED" || s === "LIVRE" || s === "LIVREE")
+    return <span className={`${base} bg-emerald-50 text-emerald-700`}><PackageCheck size={13} /> Livré</span>;
+  if (s === "SHIPPED" || s === "EXPEDIE" || s === "EXPEDIEE")
+    return <span className={`${base} bg-blue-50 text-blue-700`}><Truck size={13} /> Expédié</span>;
+  if (s === "CANCELLED" || s === "ANNULE" || s === "ANNULEE")
+    return <span className={`${base} bg-rose-50 text-rose-700`}><XCircle size={13} /> Annulé</span>;
+  return <span className={`${base} bg-amber-50 text-amber-700`}><Clock size={13} /> En attente</span>;
+}
+
+function PurchasesModal({ orders, error, receiptError, onDownloadReceipt, onClose }: { orders: PurchaseOrder[]; error: string | null; receiptError: string | null; onDownloadReceipt: (order: PurchaseOrder) => void; onClose: () => void }) {
+  useOverlay(true, onClose);
+  return (
+    <div
+      className="fixed inset-0 z-[70] grid place-items-center bg-slate-950/55 p-4 backdrop-blur-sm"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="purchases-title"
+        className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+      >
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700">
+            <Package size={20} />
+          </span>
+          <h2 id="purchases-title" className="flex-1 font-display text-xl font-bold text-slate-900">
+            Mes achats
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Fermer"
+            className="grid size-9 place-items-center rounded-lg text-slate-400 outline-none transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:ring-2 focus-visible:ring-teal-600"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {error && (
+          <p role="alert" className="mt-4 flex items-center gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">
+            <AlertCircle size={16} className="shrink-0" /> {error}
+          </p>
+        )}
+
+        {!error && orders.length === 0 && (
+          <div className="mt-8 grid place-items-center pb-6 text-center">
+            <Package size={36} className="text-slate-300" />
+            <p className="mt-3 text-sm font-medium text-slate-700">Aucun achat enregistré pour le moment.</p>
+          </div>
+        )}
+
+        {receiptError && <p role="alert" className="mt-3 text-sm text-rose-700">{receiptError}</p>}
+        <div className="mt-4 space-y-3">
+          {orders.map((order) => (
+            <article key={order.id} className="flex gap-4 rounded-xl border border-slate-200 p-4">
+              <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                {order.product.images[0] && (
+                  <Image
+                    src={order.product.images[0]}
+                    alt={order.product.name}
+                    fill
+                    unoptimized
+                    sizes="80px"
+                    className="object-cover"
+                  />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <h3 className="font-semibold text-slate-900">{order.product.name}</h3>
+                  <DeliveryBadge status={order.deliveryStatus} />
+                </div>
+                <p className="mt-1 line-clamp-2 text-sm text-slate-500">{order.product.description || "Aucune description"}</p>
+                <p className="mt-2 text-xs text-slate-500">
+                  {order.quantity} × {nf.format(order.product.price)} pts · {new Date(order.createdAt).toLocaleDateString("fr-FR")}
+                </p>
+                <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
+                  <Hash size={11} /> Référence {order.id}
+                </p>
+                <button type="button" onClick={() => onDownloadReceipt(order)} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800"><ReceiptText size={14} /> Télécharger le certificat</button>
+              </div>
+              <strong className="shrink-0 tabular-nums text-teal-700">{pts(order.total)}</strong>
+            </article>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function escapeHtml(value: unknown) {
+  return String(value).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Popup produit (centré, avec icônes)                                       */
 /* -------------------------------------------------------------------------- */
 
 function QuantityStepper({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
   return (
     <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white">
-      <button type="button" onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label="Diminuer la quantitÃ©" className="grid size-9 place-items-center text-slate-600 hover:bg-slate-50 disabled:opacity-30">
+      <button type="button" onClick={() => onChange(value - 1)} disabled={value <= 1} aria-label="Diminuer la quantité" className="grid size-9 place-items-center text-slate-600 hover:bg-slate-50 disabled:opacity-30">
         <Minus size={15} />
       </button>
       <span className="w-8 text-center text-sm font-semibold tabular-nums" aria-live="polite">{value}</span>
-      <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Augmenter la quantitÃ©" className="grid size-9 place-items-center text-slate-600 hover:bg-slate-50 disabled:opacity-30">
+      <button type="button" onClick={() => onChange(value + 1)} disabled={value >= max} aria-label="Augmenter la quantité" className="grid size-9 place-items-center text-slate-600 hover:bg-slate-50 disabled:opacity-30">
         <Plus size={15} />
       </button>
     </div>
@@ -373,6 +584,8 @@ function ProductModal({
   const missing = total - balance;
   const canAfford = missing <= 0;
   const maxAddable = Math.max(1, product.stock - inCart);
+  const isOwnProduct = product.sellerId === userId;
+  const lowStock = product.stock <= 3;
 
   async function buy() {
     setStatus("pending");
@@ -381,13 +594,13 @@ function ProductModal({
       await onBuyNow(qty);
       setStatus("done");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lâ€™achat a Ã©chouÃ©.");
+      setError(e instanceof Error ? e.message : "L'achat a échoué.");
       setStatus("idle");
     }
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4">
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto p-4 sm:p-6">
       <button type="button" aria-label="Fermer" onClick={onClose} className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm" tabIndex={-1} />
       <div
         ref={dialogRef}
@@ -395,88 +608,175 @@ function ProductModal({
         aria-modal="true"
         aria-labelledby="product-title"
         tabIndex={-1}
-        className="relative grid w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl outline-none md:grid-cols-2"
+        className="relative w-full max-w-3xl overflow-hidden rounded-3xl bg-white shadow-2xl outline-none"
       >
-        <button type="button" onClick={onClose} aria-label="Fermer" className="absolute right-3 top-3 z-10 grid size-9 place-items-center rounded-full bg-white/90 text-slate-600 shadow-sm hover:bg-white hover:text-slate-900">
+        {/* Accent bar */}
+        <div className="absolute inset-x-0 top-0 z-10 h-1 bg-gradient-to-r from-teal-600 via-teal-500 to-emerald-400" aria-hidden />
+
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Fermer"
+          className="absolute right-3 top-3 z-20 grid size-9 place-items-center rounded-full bg-white/90 text-slate-600 shadow-sm ring-1 ring-slate-200 transition-colors hover:bg-white hover:text-slate-900"
+        >
           <X size={18} />
         </button>
 
-        <div className="bg-gradient-to-b from-slate-50 to-slate-100">
-          <ProductImage product={product} className="aspect-square h-full min-h-64 w-full" />
-        </div>
+        {status === "done" ? (
+          /* ------------------------- État succès ------------------------- */
+          <div className="flex flex-col items-center px-6 py-12 text-center sm:px-12">
+            <span className="relative grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+              <span className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-20 motion-safe:animate-ping" aria-hidden />
+              <CheckCircle2 size={36} className="relative" />
+            </span>
+            <h2 className="mt-5 font-display text-2xl font-bold text-slate-900">Achat confirmé</h2>
+            <p className="mt-1 text-sm text-slate-500">Votre commande a été enregistrée et vos points débités.</p>
 
-        <div className="flex flex-col p-6 sm:p-8">
-          {status === "done" ? (
-            <div className="flex flex-1 flex-col items-center justify-center text-center">
-              <CheckCircle2 size={48} className="text-emerald-600" />
-              <h2 className="mt-4 font-display text-xl font-bold text-slate-900">Achat confirmÃ©</h2>
-              <p className="mt-1 text-sm text-slate-500">{qty} Ã— {product.name} Â· {pts(total)}</p>
-              <button type="button" onClick={onClose} className="mt-6 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
+            <div className="mt-6 w-full max-w-sm divide-y divide-slate-100 rounded-2xl border border-slate-200 text-left text-sm">
+              <div className="flex items-center gap-3 p-3.5">
+                <ShoppingBag size={16} className="shrink-0 text-slate-400" />
+                <span className="min-w-0 flex-1 truncate text-slate-600">Produit</span>
+                <strong className="truncate text-slate-900">{product.name}</strong>
+              </div>
+              <div className="flex items-center gap-3 p-3.5">
+                <Hash size={16} className="shrink-0 text-slate-400" />
+                <span className="flex-1 text-slate-600">Quantité</span>
+                <strong className="tabular-nums text-slate-900">{qty}</strong>
+              </div>
+              <div className="flex items-center gap-3 p-3.5">
+                <Coins size={16} className="shrink-0 text-slate-400" />
+                <span className="flex-1 text-slate-600">Total payé</span>
+                <strong className="tabular-nums text-teal-700">{pts(total)}</strong>
+              </div>
+            </div>
+
+            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row">
+              <Link
+                href="/store/orders"
+                className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+              >
+                <ReceiptText size={16} />
+                Voir mes achats et reçus
+              </Link>
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:text-slate-900"
+              >
                 Continuer mes achats
+                <ArrowRight size={16} />
               </button>
             </div>
-          ) : (
-            <>
-              {product.category && <p className="text-xs font-medium capitalize text-teal-700">{product.category.toLowerCase()}</p>}
-              <h2 id="product-title" className="mt-1 pr-8 font-display text-2xl font-bold tracking-tight text-slate-900">{product.name}</h2>
-              {product.sellerName && <p className="mt-1 text-sm text-slate-500">Vendu par {product.sellerName}</p>}
+          </div>
+        ) : (
+          /* ------------------------ Détail produit ------------------------ */
+          <div className="grid md:grid-cols-[1.05fr_1fr]">
+            {/* Visuel */}
+            <div className="relative bg-gradient-to-b from-slate-50 to-slate-100">
+              <ProductImage product={product} className="aspect-square h-full min-h-64 w-full md:aspect-auto" />
+              {product.category && (
+                <span className="absolute left-4 top-4 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold capitalize text-teal-700 shadow-sm ring-1 ring-slate-200 backdrop-blur">
+                  <Tag size={12} />
+                  {product.category.toLowerCase()}
+                </span>
+              )}
+              <span
+                className={`absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold shadow-sm ring-1 backdrop-blur ${
+                  lowStock ? "bg-amber-50/95 text-amber-800 ring-amber-200" : "bg-white/90 text-slate-600 ring-slate-200"
+                }`}
+              >
+                <Package size={12} />
+                {product.stock} en stock{lowStock ? ` — plus que ${product.stock} !` : ""}
+              </span>
+            </div>
+
+            {/* Contenu */}
+            <div className="flex flex-col p-6 sm:p-8">
+              <h2 id="product-title" className="pr-8 font-display text-2xl font-bold tracking-tight text-slate-900">
+                {product.name}
+              </h2>
+
+              {product.sellerName && (
+                <p className="mt-2 flex items-center gap-2 text-sm text-slate-500">
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-500">
+                    <Store size={13} />
+                  </span>
+                  Vendu par <span className="font-medium text-slate-700">{product.sellerName}</span>
+                </p>
+              )}
+
               <p className="mt-4 text-sm leading-relaxed text-slate-600">
                 {product.description || "Aucune description fournie pour ce produit."}
               </p>
 
-              <dl className="mt-5 grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">Prix unitaire</dt>
-                  <dd className="mt-0.5 font-semibold tabular-nums text-slate-900">{pts(product.price)}</dd>
+              {/* Infos avec icônes */}
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700">
+                    <Coins size={17} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">Prix unitaire</p>
+                    <p className="font-semibold tabular-nums text-slate-900">{pts(product.price)}</p>
+                  </div>
                 </div>
-                <div className="rounded-xl bg-slate-50 p-3">
-                  <dt className="text-xs text-slate-500">DisponibilitÃ©</dt>
-                  <dd className="mt-0.5 font-semibold text-slate-900">{product.stock} en stock</dd>
+                <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-teal-50 text-teal-700">
+                    <Wallet size={17} />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-xs text-slate-500">Votre solde</p>
+                    <p className="font-semibold tabular-nums text-slate-900">{pts(balance)}</p>
+                  </div>
                 </div>
-              </dl>
+              </div>
 
               <div className="mt-auto pt-6">
-                <div className="flex items-center justify-between">
-                  <QuantityStepper value={qty} max={maxAddable} onChange={(n) => setQty(Math.max(1, Math.min(maxAddable, n)))} />
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium uppercase tracking-wide text-slate-400">Qté</span>
+                    <QuantityStepper value={qty} max={maxAddable} onChange={(n) => setQty(Math.max(1, Math.min(maxAddable, n)))} />
+                  </div>
                   <p className="font-display text-2xl font-bold tabular-nums text-teal-700">{pts(total)}</p>
                 </div>
 
                 {!canAfford && (
                   <p className="mt-3 flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-                    <AlertCircle size={14} /> Solde insuffisant : il vous manque {pts(missing)}
+                    <AlertCircle size={14} className="shrink-0" /> Solde insuffisant : il vous manque {pts(missing)}
                   </p>
                 )}
                 {error && (
                   <p role="alert" className="mt-3 flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                    <AlertCircle size={14} /> {error}
+                    <AlertCircle size={14} className="shrink-0" /> {error}
                   </p>
                 )}
 
-                <div className="mt-4 flex gap-2">
+                <div className="mt-4 flex flex-col gap-2 sm:flex-row">
                   <button
                     type="button"
                     onClick={buy}
-                    disabled={product.sellerId === userId || !canAfford || status === "pending"}
+                    disabled={isOwnProduct || !canAfford || status === "pending"}
                     className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-3 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {status === "pending" ? <Loader2 size={16} className="animate-spin" /> : null}
-                    {product.sellerId === userId ? "Votre annonce" : "Acheter maintenant"}
+                    {status === "pending" ? <Loader2 size={16} className="animate-spin" /> : <ShoppingBag size={16} />}
+                    {isOwnProduct ? "C'est votre annonce" : "Acheter maintenant"}
                   </button>
                   <button
                     type="button"
                     onClick={() => onAdd(qty)}
-                    disabled={product.sellerId === userId || inCart >= product.stock}
+                    disabled={isOwnProduct || inCart >= product.stock}
                     aria-label="Ajouter au panier"
                     title="Ajouter au panier"
-                    className="grid size-12 place-items-center rounded-lg border border-slate-200 text-slate-700 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-600 disabled:opacity-40"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 outline-none transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-teal-600 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
                   >
-                    <ShoppingCart size={18} />
+                    <ShoppingCart size={16} />
+                    <span className="sm:hidden">Ajouter au panier</span>
                   </button>
                 </div>
               </div>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -507,10 +807,14 @@ function CartDrawer({
 }) {
   const [status, setStatus] = useState<"idle" | "pending" | "done">("idle");
   const [error, setError] = useState<string | null>(null);
-  useOverlay(open, onClose);
+  useOverlay(open, close);
 
   const missing = total - balance;
   const canCheckout = lines.length > 0 && missing <= 0 && status !== "pending";
+
+  // Ne rien rendre quand le panier est fermé : évite les soucis
+  // d'accessibilité (aria-hidden + éléments focalisables) et de scroll.
+  if (!open) return null;
 
   async function checkout() {
     setStatus("pending");
@@ -519,7 +823,7 @@ function CartDrawer({
       await onCheckout();
       setStatus("done");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lâ€™achat a Ã©chouÃ©.");
+      setError(e instanceof Error ? e.message : "L'achat a échoué.");
       setStatus("idle");
     }
   }
@@ -531,22 +835,25 @@ function CartDrawer({
   }
 
   return (
-    <div className={`fixed inset-0 z-50 ${open ? "" : "pointer-events-none"}`} aria-hidden={!open}>
+    <div className="fixed inset-0 z-50">
       <button
         type="button"
         tabIndex={-1}
         aria-label="Fermer le panier"
         onClick={close}
-        className={`absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]"
       />
       <aside
         role="dialog"
         aria-modal="true"
         aria-label="Mon panier"
-        className={`absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-white shadow-2xl transition-transform duration-200 motion-reduce:transition-none ${open ? "translate-x-0" : "translate-x-full"}`}
+        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col bg-white shadow-2xl"
       >
         <header className="flex h-16 shrink-0 items-center justify-between border-b border-slate-100 px-5">
-          <h2 className="font-display text-lg font-bold text-slate-900">Mon panier</h2>
+          <h2 className="flex items-center gap-2 font-display text-lg font-bold text-slate-900">
+            <ShoppingCart size={18} className="text-teal-700" />
+            Mon panier
+          </h2>
           <button type="button" onClick={close} aria-label="Fermer" className="grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100">
             <X size={18} />
           </button>
@@ -554,12 +861,25 @@ function CartDrawer({
 
         {status === "done" ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-            <CheckCircle2 size={52} className="text-emerald-600" />
-            <h3 className="mt-4 font-display text-xl font-bold text-slate-900">Commande confirmÃ©e</h3>
+            <span className="relative grid size-16 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+              <span className="absolute inline-flex size-full rounded-full bg-emerald-400 opacity-20 motion-safe:animate-ping" aria-hidden />
+              <CheckCircle2 size={36} className="relative" />
+            </span>
+            <h3 className="mt-4 font-display text-xl font-bold text-slate-900">Commande confirmée</h3>
             <p className="mt-1 text-sm text-slate-500">Vos points ont été débités. Votre reçu signé est disponible dans Mes achats.</p>
-            <p className="mt-3 text-xs text-slate-500">Références : {orderIds.join(", ")}</p>
-<a href="/store/orders" className="mt-6 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Voir mes achats et reçus</a>
-<button type="button" onClick={close} className="mt-3 text-sm font-medium text-slate-600 hover:text-slate-900">Retour à la boutique</button>
+            <p className="mt-3 flex items-center gap-1 text-xs text-slate-500">
+              <Hash size={11} /> Références : {orderIds.join(", ")}
+            </p>
+            <Link
+              href="/store/orders"
+              className="mt-6 inline-flex items-center gap-2 rounded-lg bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-800"
+            >
+              <ReceiptText size={16} />
+              Voir mes achats et reçus
+            </Link>
+            <button type="button" onClick={close} className="mt-3 text-sm font-medium text-slate-600 hover:text-slate-900">
+              Retour à la boutique
+            </button>
           </div>
         ) : lines.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
@@ -592,20 +912,26 @@ function CartDrawer({
             </ul>
 
             <footer className="shrink-0 space-y-2 border-t border-slate-100 bg-slate-50 p-5 text-sm">
-              <div className="flex justify-between text-slate-600"><span>Total</span><strong className="tabular-nums text-slate-900">{pts(total)}</strong></div>
-              <div className="flex justify-between text-slate-600"><span>Solde actuel</span><span className="tabular-nums">{pts(balance)}</span></div>
+              <div className="flex justify-between text-slate-600">
+                <span className="flex items-center gap-1.5"><Coins size={14} className="text-slate-400" /> Total</span>
+                <strong className="tabular-nums text-slate-900">{pts(total)}</strong>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span className="flex items-center gap-1.5"><Wallet size={14} className="text-slate-400" /> Solde actuel</span>
+                <span className="tabular-nums">{pts(balance)}</span>
+              </div>
               <div className="flex justify-between border-t border-slate-200 pt-2 text-slate-600">
-                <span>Solde aprÃ¨s achat</span>
-                <strong className={`tabular-nums ${missing > 0 ? "text-rose-600" : "text-slate-900"}`}>{missing > 0 ? "â€”" : pts(balance - total)}</strong>
+                <span>Solde après achat</span>
+                <strong className={`tabular-nums ${missing > 0 ? "text-rose-600" : "text-slate-900"}`}>{missing > 0 ? "—" : pts(balance - total)}</strong>
               </div>
               {missing > 0 && (
                 <p className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-                  <AlertCircle size={14} /> Solde insuffisant : il vous manque {pts(missing)}
+                  <AlertCircle size={14} className="shrink-0" /> Solde insuffisant : il vous manque {pts(missing)}
                 </p>
               )}
               {error && (
                 <p role="alert" className="flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                  <AlertCircle size={14} /> {error}
+                  <AlertCircle size={14} className="shrink-0" /> {error}
                 </p>
               )}
               <button
@@ -615,7 +941,7 @@ function CartDrawer({
                 className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-700 px-4 py-3 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {status === "pending" && <Loader2 size={16} className="animate-spin" />}
-                Confirmer lâ€™achat Â· {pts(total)}
+                Confirmer l'achat · {pts(total)}
               </button>
             </footer>
           </>

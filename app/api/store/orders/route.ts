@@ -66,11 +66,8 @@ export async function GET(request: Request) {
         where,
         include: {
           product: {
-            select: { id: true, name: true, price: true, images: true, category: true, sellerId: true },
             include: {
-              seller: {
-                select: { id: true, name: true, email: true },
-              },
+              seller: { select: { id: true, name: true, email: true } },
             },
           },
         },
