@@ -63,6 +63,13 @@ export type PurchaseOrder = {
   };
 };
 
+type ReceiptData = {
+  signature: string;
+  purchasedAt: string;
+  quantity: number;
+  total: number;
+};
+
 const nf = new Intl.NumberFormat("fr-FR");
 const pts = (n: number) => `${nf.format(n)} pts`;
 
@@ -141,6 +148,8 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
   const [receiptError, setReceiptError] = useState<string | null>(null);
   const [purchases, setPurchases] = useState<PurchaseOrder[]>([]);
   const [purchasesError, setPurchasesError] = useState<string | null>(null);
+  const [purchasesLoading, setPurchasesLoading] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   async function openPurchases() {
     setPurchasesOpen(true);
@@ -155,24 +164,13 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
     }
   }
 
-  async function downloadReceipt(order: { id: string; product: { name: string } }) {
+  async function downloadReceipt(order: PurchaseOrder) {
     try {
       setReceiptError(null);
       const response = await fetch(`/api/store/orders/${order.id}/receipt`);
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Certificat indisponible");
-      const receipt = data.receipt;
-      const verification = `${location.origin}/api/store/receipts/${order.id}/verify?signature=${receipt.signature}`;
-      const certificate = `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Certificat Kartia</title><style>body{font:16px Arial;color:#17343a;background:#eef3f4;padding:35px}.page{max-width:760px;margin:auto;background:white;border:10px solid #0f766e;padding:50px}.brand{color:#0f766e;letter-spacing:3px;font-weight:bold}h1{font: bold 38px Georgia;margin-top:60px}.row{padding:18px 0;border-bottom:1px solid #dce5e5}.small{font-size:11px;color:#64748b;overflow-wrap:anywhere}.amount{font-size:24px;color:#0f766e;font-weight:bold}.print{position:fixed;right:20px;top:20px;background:#0f766e;color:#fff;border:0;border-radius:8px;padding:12px 18px;font-weight:bold;cursor:pointer}@media print{body{padding:0;background:white}.page{min-height:90vh}.print{display:none}}</style><button class="print" onclick="window.print()">Enregistrer en PDF</button><main class="page"><div class="brand">KARTIA · CAMPUS</div><h1>Certificat de paiement</h1><p>Ce document confirme l’enregistrement du paiement suivant.</p><div class="row"><b>Produit</b><br>${escapeHtml(order.product.name)}</div><div class="row"><b>Quantité</b><br>${escapeHtml(receipt.quantity)}</div><div class="row"><b>Date</b><br>${escapeHtml(new Date(receipt.purchasedAt).toLocaleString("fr-FR"))}</div><div class="row amount">${escapeHtml(receipt.total)} points</div><div class="row small">Référence unique : ${escapeHtml(order.id)}<br>Signature : ${escapeHtml(receipt.signature)}<br>Vérification : ${escapeHtml(verification)}</div></main></html>`;
-      const blob = new Blob([certificate], { type: "text/html;charset=utf-8" });
-      const downloadUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = downloadUrl;
-      anchor.download = `certificat-kartia-${order.id}.html`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 60_000);
+      await generateCertificatePDF(order, data.receipt as ReceiptData);
     } catch (error) {
       setReceiptError(error instanceof Error ? error.message : "Certificat indisponible");
     }
@@ -393,8 +391,10 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
           onClose={() => setPurchasesOpen(false)}
         />
       )}
+          loading={purchasesLoading}
 
       {/* Panier */}
+          downloadingId={downloadingId}
       <CartDrawer
         open={cartOpen}
         onClose={() => setCartOpen(false)}
@@ -452,7 +452,25 @@ function DeliveryBadge({ status }: { status: string }) {
   return <span className={`${base} bg-amber-50 text-amber-700`}><Clock size={13} /> En attente</span>;
 }
 
-function PurchasesModal({ orders, error, receiptError, onDownloadReceipt, onClose }: { orders: PurchaseOrder[]; error: string | null; receiptError: string | null; onDownloadReceipt: (order: PurchaseOrder) => void; onClose: () => void }) {
+function PurchasesModal({
+  orders,
+  loading,
+  error,
+  receiptError,
+  downloadingId,
+  onDownloadReceipt,
+  onRetry,
+  onClose,
+}: {
+  orders: PurchaseOrder[];
+  loading: boolean;
+  error: string | null;
+  receiptError: string | null;
+  downloadingId: string | null;
+  onDownloadReceipt: (order: PurchaseOrder) => void;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
   useOverlay(true, onClose);
   return (
     <div
@@ -496,46 +514,60 @@ function PurchasesModal({ orders, error, receiptError, onDownloadReceipt, onClos
         )}
 
         {receiptError && <p role="alert" className="mt-3 text-sm text-rose-700">{receiptError}</p>}
-        <div className="mt-4 space-y-3">
-          {orders.map((order) => (
-            <article key={order.id} className="flex gap-4 rounded-xl border border-slate-200 p-4">
-              <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
-                {order.product.images[0] && (
-                  <Image
-                    src={order.product.images[0]}
-                    alt={order.product.name}
-                    fill
-                    unoptimized
-                    sizes="80px"
-                    className="object-cover"
-                  />
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h3 className="font-semibold text-slate-900">{order.product.name}</h3>
-                  <DeliveryBadge status={order.deliveryStatus} />
-                </div>
-                <p className="mt-1 line-clamp-2 text-sm text-slate-500">{order.product.description || "Aucune description"}</p>
-                <p className="mt-2 text-xs text-slate-500">
-                  {order.quantity} × {nf.format(order.product.price)} pts · {new Date(order.createdAt).toLocaleDateString("fr-FR")}
-                </p>
-                <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
-                  <Hash size={11} /> Référence {order.id}
-                </p>
-                <button type="button" onClick={() => onDownloadReceipt(order)} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800"><ReceiptText size={14} /> Télécharger le certificat</button>
-              </div>
-              <strong className="shrink-0 tabular-nums text-teal-700">{pts(order.total)}</strong>
-            </article>
-          ))}
-        </div>
+
+        {!loading && (
+          <div className="mt-4 space-y-3">
+            {orders.map((order) => {
+              const isDownloading = downloadingId === order.id;
+              return (
+                <article key={order.id} className="flex gap-4 rounded-xl border border-slate-200 p-4">
+                  <div className="relative size-20 shrink-0 overflow-hidden rounded-lg bg-slate-100">
+                    {order.product.images[0] ? (
+                      <Image
+                        src={order.product.images[0]}
+                        alt={order.product.name}
+                        fill
+                        unoptimized
+                        sizes="80px"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <div className="grid size-full place-items-center text-slate-300">
+                        <ShoppingBag size={24} strokeWidth={1.4} />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <h3 className="font-semibold text-slate-900">{order.product.name}</h3>
+                      <DeliveryBadge status={order.deliveryStatus} />
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-sm text-slate-500">{order.product.description || "Aucune description"}</p>
+                    <p className="mt-2 text-xs text-slate-500">
+                      {order.quantity} × {nf.format(order.product.price)} pts · {new Date(order.createdAt).toLocaleDateString("fr-FR")}
+                    </p>
+                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-400">
+                      <Hash size={11} /> Référence {order.id}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => onDownloadReceipt(order)}
+                      disabled={isDownloading}
+                      className="mt-3 inline-flex items-center gap-2 rounded-lg bg-teal-700 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <ReceiptText size={14} />}
+                      {isDownloading ? "Génération du PDF…" : "Télécharger le certificat PDF"}
+                    </button>
+                  </div>
+                  <strong className="shrink-0 tabular-nums text-teal-700">{pts(order.total)}</strong>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
     </div>
   );
-}
-
-function escapeHtml(value: unknown) {
-  return String(value).replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -949,4 +981,80 @@ function CartDrawer({
       </aside>
     </div>
   );
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Génération du certificat PDF signé                                        */
+/* -------------------------------------------------------------------------- */
+
+async function generateCertificatePDF(order: PurchaseOrder, receipt: ReceiptData) {
+  const [{ jsPDF }, QRCode] = await Promise.all([
+    import("jspdf"),
+    import("qrcode"),
+  ]);
+
+  const doc = new jsPDF({ format: "a4", orientation: "portrait", unit: "mm", compress: true });
+  const W = 210;
+  const H = 297;
+  const cx = W / 2;
+  const signature = receipt.signature || "N/A";
+  const verification = new URL(
+    `/api/store/receipts/${order.id}/verify`,
+    window.location.origin
+  );
+  verification.searchParams.set("signature", signature);
+
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(0.5);
+  doc.rect(15, 15, W - 30, H - 30);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.text("KARTIA", cx, 55, { align: "center" });
+
+  doc.setFontSize(24);
+  doc.text("CERTIFICAT", cx, 91, { align: "center" });
+  doc.setFontSize(11);
+  doc.text("DE PAIEMENT", cx, 100, { align: "center" });
+
+  doc.setLineWidth(0.3);
+  doc.line(55, 112, W - 55, 112);
+
+  doc.setFontSize(8);
+  doc.text("IDENTIFIANT", cx, 130, { align: "center" });
+  doc.setFont("courier", "normal");
+  doc.setFontSize(12);
+  doc.text(order.id, cx, 139, { align: "center", maxWidth: W - 50 });
+
+  const qrSize = 58;
+  const qrX = (W - qrSize) / 2;
+  const qrY = 155;
+  const qrDataUrl = await QRCode.toDataURL(verification.toString(), {
+    margin: 2,
+    width: 260,
+    color: { dark: "#000000", light: "#FFFFFF" },
+  });
+  doc.addImage(qrDataUrl, "PNG", qrX, qrY, qrSize, qrSize);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.text("SCANNER POUR VÉRIFIER", cx, qrY + qrSize + 10, { align: "center" });
+
+  doc.setProperties({
+    title: `Certificat de paiement — ${order.id}`,
+    subject: "Certificat de paiement Kartia",
+    author: "Kartia Campus",
+    keywords: `certificat,paiement,kartia,${order.id}`,
+    creator: "Kartia Campus Store",
+  });
+
+  const blob = doc.output("blob");
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `certificat-kartia-${order.id}.pdf`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
