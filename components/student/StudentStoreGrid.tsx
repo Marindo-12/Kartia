@@ -201,19 +201,27 @@ export function StudentStoreGrid({ products, balance, userId }: { products: Stor
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setCartOpen(true)}
-          className="relative inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white outline-none transition-colors hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
-        >
-          <ShoppingCart size={16} />
-          Mon panier
-          {cartCount > 0 && (
-            <span className="grid min-w-5 place-items-center rounded-full bg-teal-500 px-1.5 text-xs font-bold tabular-nums text-white">
-              {cartCount}
-            </span>
-          )}
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <a
+            href="/store/sell"
+            className="inline-flex h-10 items-center justify-center rounded-lg bg-teal-700 px-4 text-sm font-semibold text-white outline-none transition-colors hover:bg-teal-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          >
+            Vendre un produit
+          </a>
+          <button
+            type="button"
+            onClick={() => setCartOpen(true)}
+            className="relative inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white outline-none transition-colors hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
+          >
+            <ShoppingCart size={16} />
+            Mon panier
+            {cartCount > 0 && (
+              <span className="grid min-w-5 place-items-center rounded-full bg-teal-500 px-1.5 text-xs font-bold tabular-nums text-white">
+                {cartCount}
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Grille produits */}

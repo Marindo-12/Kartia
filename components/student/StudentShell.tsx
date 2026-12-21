@@ -10,7 +10,6 @@ import {
   CreditCard,
   Gauge,
   Menu,
-  PlusCircle,
   Plug,
   Settings2,
   ShoppingBag,
@@ -45,7 +44,6 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Campus",
     items: [
       { label: "Boutique campus", href: "/store", icon: ShoppingBag },
-      { label: "Vendre un produit", href: "/store/sell", icon: PlusCircle },
       { label: "Challenges", href: "/missions", icon: Zap },
       { label: "Classement", href: "/leaderboard", icon: Trophy },
       { label: "Portfolio & certificats", href: "/portfolio", icon: Award },

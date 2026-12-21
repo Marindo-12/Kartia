@@ -81,7 +81,6 @@ export default async function StorePage() {
           }
         />
         <div className="mb-5 flex flex-wrap gap-3">
-          <a href="/store/sell" className="inline-flex items-center rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">Vendre un produit</a>
           <a href="/store/orders" className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Mes achats et ventes</a>
         </div>
         <StudentStoreGrid products={storeProducts} balance={balanceData.points} userId={user.id} />
