@@ -5,8 +5,8 @@ import Link from "next/link";
 const GITHUB = "https://github.com/Marindo-12/kartia";
 
 const columns = [
-  { title: "Produit", links: [["Pourquoi Kartia", "#"], ["Démo", "#"], ["NFC", "#"], ["Contact", "#"]] },
-  { title: "Kartia", links: [["À propos", "#"], ["L’équipe", "#"], ["Presse", "#"], ["Carrières", "#"]] },
+  { title: "Produit", links: [["Pourquoi Kartati", "#"], ["Démo", "#"], ["NFC", "#"], ["Contact", "#"]] },
+  { title: "Kartati", links: [["À propos", "#"], ["L’équipe", "#"], ["Presse", "#"], ["Carrières", "#"]] },
   { title: "Légal", links: [["Mentions légales", "#"], ["Confidentialité", "#"], ["CGU", "#"]] },
 ] as const;
 
@@ -38,9 +38,9 @@ export default function SiteFooter() {
         <div className="flex flex-col gap-12 md:grid md:grid-cols-[1.4fr_repeat(3,1fr)] md:gap-8">
           {/* marque */}
           <div>
-            <Link href="/" aria-label="Kartia, accueil" className="inline-flex items-center gap-2 text-white">
+            <Link href="/" aria-label="Kartati, accueil" className="inline-flex items-center gap-2 text-white">
               <Image src="/images/logo.png" alt="" width={42} height={28} className="h-7 w-auto" />
-              <span className="font-[Newsreader,Georgia,serif] text-[26px] italic leading-none">Kartia</span>
+              <span className="font-[Newsreader,Georgia,serif] text-[26px] italic leading-none">Kartati</span>
             </Link>
             <p className="mt-4 max-w-[30ch] text-[15px] leading-relaxed">Une carte pour toute la vie du campus.</p>
 
@@ -49,7 +49,7 @@ export default function SiteFooter() {
                 <li key={s.name}>
                   <a
                     href={s.href}
-                    aria-label={`Kartia sur ${s.name}`}
+                    aria-label={`Kartati sur ${s.name}`}
                     {...(s.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                     className="inline-flex size-10 items-center justify-center rounded-full border border-white/15 text-neutral-300 transition hover:bg-white hover:text-black focus-visible:bg-white focus-visible:text-black focus-visible:outline-none"
                   >
@@ -75,14 +75,14 @@ export default function SiteFooter() {
 
         {/* barre du bas */}
         <div className="mt-14 flex flex-col gap-3 border-t border-white/10 py-6 text-[13px] text-neutral-500 md:flex-row md:items-center md:justify-between">
-          <p>© {new Date().getFullYear()} Kartia. Tous droits réservés.</p>
+          <p>© {new Date().getFullYear()} Kartati. Tous droits réservés.</p>
           <p>Conçu pour la vie du campus.</p>
         </div>
       </div>
 
       {/* grand mot en contour, rogné en bas : même style que le marquee du site */}
       <p aria-hidden="true" className="pointer-events-none -mb-[.2em] select-none text-center font-[Newsreader,Georgia,serif] text-[clamp(90px,24vw,320px)] italic font-light leading-none text-transparent [-webkit-text-stroke:1px_rgba(255,255,255,.14)]">
-        Kartia
+        Kartati
       </p>
     </footer>
   );

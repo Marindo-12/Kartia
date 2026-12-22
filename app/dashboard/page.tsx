@@ -79,7 +79,7 @@ export default async function DashboardPage() {
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
       <header className="bg-white dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <div className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Kartia</h1>
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Kartati</h1>
           <div className="flex items-center gap-4">
             <span className="text-sm text-zinc-600 dark:text-zinc-400">
               {user.name} ({user.role})

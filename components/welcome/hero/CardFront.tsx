@@ -15,7 +15,7 @@ export default function CardFront() {
             style={{ "--card-color": design.color } as CSSProperties}
           >
             <div className="ka-art">
-              <div className="ka-logo">KARTIA</div>
+              <div className="ka-logo">KARTATI</div>
               <div className="ka-school">
                 ENSAK<small>Student</small>
               </div>
@@ -28,7 +28,7 @@ export default function CardFront() {
                 <circle className="ka-ring" cx="50" cy="50" r="48" />
                 <text>
                   <textPath href={`#${pathId}`} textLength="243" lengthAdjust="spacing">
-                    KARTIA • STUDENT • KARTIA • STUDENT •{" "}
+                    KARTATI • STUDENT • KARTATI • STUDENT •{" "}
                   </textPath>
                 </text>
                 <g className="ka-nfc" transform="translate(37 37) scale(1.08)">

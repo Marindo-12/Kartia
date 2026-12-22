@@ -350,7 +350,7 @@ model CompanyEvent {
   targetAudience  String? // UNIVERSITY, HIGH_SCHOOL, ALL
   status          String   @default("DRAFT") // DRAFT, PUBLISHED, ONGOING, COMPLETED, CANCELLED
   prizePool       Json?    // {1st: {points: 1000, realPrize: "..."}, 2nd: {...}, participants: {...}}
-  budgetMAD       Int      // Company pays this to Kartia
+  budgetMAD       Int      // Company pays this to Kartati
   participations  EventParticipation[] @relation("EventParticipations")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

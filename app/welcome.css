@@ -155,7 +155,7 @@
 .welcome-links a:focus-visible,
 .welcome-logo:focus-visible,
 .design-picker button:focus-visible,
-.kartia-card-scene:focus-visible,
+.kartati-card-scene:focus-visible,
 .demo-actions button:focus-visible,
 .store-grid button:focus-visible,
 .support-card:focus-visible {
@@ -307,7 +307,7 @@
   animation: welcome-bob 5s ease-in-out infinite;
 }
 
-.kartia-card-scene {
+.kartati-card-scene {
   width: 100%;
   height: 100%;
   perspective: 1400px;
@@ -316,11 +316,11 @@
   user-select: none;
 }
 
-.kartia-card-scene:active {
+.kartati-card-scene:active {
   cursor: grabbing;
 }
 
-.kartia-card {
+.kartati-card {
   position: relative;
   width: 100%;
   height: 100%;

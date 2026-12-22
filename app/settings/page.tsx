@@ -52,13 +52,13 @@ export default async function StudentSettingsPage() {
         <StudentCard>
           <StudentSectionTitle title="Authentification" />
           <div className="student-setting-status"><KeyRound size={16} /><div><strong>Connexion par e-mail et mot de passe</strong><span>Méthode active sur ce compte.</span></div></div>
-          <div className="student-setting-status unavailable"><ShieldCheck size={16} /><div><strong>Double authentification</strong><span>Non disponible : Kartia ne propose pas encore l’activation 2FA.</span></div></div>
+          <div className="student-setting-status unavailable"><ShieldCheck size={16} /><div><strong>Double authentification</strong><span>Non disponible : Kartati ne propose pas encore l’activation 2FA.</span></div></div>
           <p className="student-note">Le changement de mot de passe n’est pas encore disponible depuis cette page.</p>
         </StudentCard>
 
         <StudentCard>
           <StudentSectionTitle title="Session actuelle" />
-          <p className="student-session-copy">Connecté en tant que <strong>{user.email}</strong>. Kartia ne fournit pas encore de liste de sessions actives à gérer.</p>
+          <p className="student-session-copy">Connecté en tant que <strong>{user.email}</strong>. Kartati ne fournit pas encore de liste de sessions actives à gérer.</p>
           <Link href="/api/auth/signout" className="student-button student-signout"><LogOut size={14} />Se déconnecter</Link>
         </StudentCard>
 

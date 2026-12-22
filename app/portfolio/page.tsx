@@ -133,7 +133,7 @@ export default async function PortfolioPage() {
         <MetricCard label="Score de mérite" icon={Award} tone="amber" value={nf.format(balance.meritScore)} foot="Calculé depuis vos activités éligibles" />
         <MetricCard label="Certificats vérifiés" icon={FileCheck2} tone="emerald" value={verifiedCount} suffix={`/ ${certificates.length}`} foot="Validés par l’établissement" />
         <MetricCard label="Défis présentés" icon={FolderKanban} value={projectCount} foot="Soumis, évalués ou récompensés" />
-        <MetricCard label="Candidatures" icon={BriefcaseBusiness} tone="slate" value={applicationCount} foot="Envoyées depuis Kartia" />
+        <MetricCard label="Candidatures" icon={BriefcaseBusiness} tone="slate" value={applicationCount} foot="Envoyées depuis Kartati" />
       </section>
 
       {/* Certificats + ajout */}

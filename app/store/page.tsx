@@ -101,7 +101,7 @@ export default async function StorePage() {
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-900">
       <header className="bg-white dark:bg-zinc-800 border-b border-zinc-200 dark:border-zinc-700">
         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Kartia Store</h1>
+          <h1 className="text-xl font-bold text-zinc-900 dark:text-white">Kartati Store</h1>
           <div className="flex items-center gap-4">
             <div className="text-right">
               <p className="text-sm text-zinc-500 dark:text-zinc-400">Spendable Points</p>

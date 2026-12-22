@@ -1,5 +1,5 @@
 // @ts-nocheck
-/* Kartia's original interaction layer, migrated out of the HTML document.
+/* Kartati's original interaction layer, migrated out of the HTML document.
  * This version ONLY sets up static DOM enhancements (pedestal disks, QR pattern, reflection clone,
  * marquee content, cursor CSS vars, magnet/spotlight handlers, intersection observers for reveals).
  * All continuous animation (card 3D rotation, auto-flip, particle burst) is now driven by

@@ -237,7 +237,7 @@ export function ConnectorsClient({ connections }: { connections: Connection[] })
           <div>
             <p className="text-sm font-semibold">Aucune connexion externe n’est activée</p>
             <p className="mt-1 text-sm leading-relaxed text-amber-800">
-              Vos comptes GitHub, LeetCode, LinkedIn ou Notion ne sont pas reliés à Kartia. Chaque connexion demande votre
+              Vos comptes GitHub, LeetCode, LinkedIn ou Notion ne sont pas reliés à Kartati. Chaque connexion demande votre
               autorisation explicite avant toute synchronisation.
             </p>
           </div>

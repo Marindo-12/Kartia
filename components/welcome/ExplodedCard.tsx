@@ -46,14 +46,14 @@ function FrontLayer() {
   return (
     <div className="ka ia" style={{ "--card-color": "#c7ef45" } as CSSProperties}>
       <div className="ka-art">
-        <div className="ka-logo">KARTIA</div>
+        <div className="ka-logo">KARTATI</div>
         <div className="ka-school">ENSAK<small>Student</small></div>
         <div className="ka-chip" aria-hidden="true"><i /><i /><i /><i /><i /></div>
         <div className="ka-num">•••• 0042</div>
         <svg className="ka-seal" viewBox="0 0 100 100" aria-hidden="true">
           <defs><path id="xv-seal" d="M50,50 m-39,0 a39,39 0 1,1 78,0 a39,39 0 1,1 -78,0" /></defs>
           <circle className="ka-ring" cx="50" cy="50" r="48" />
-          <text><textPath href="#xv-seal" textLength="243" lengthAdjust="spacing">KARTIA · STUDENT · KARTIA · STUDENT ·</textPath></text>
+          <text><textPath href="#xv-seal" textLength="243" lengthAdjust="spacing">KARTATI · STUDENT · KARTATI · STUDENT ·</textPath></text>
           <g className="ka-nfc" transform="translate(37 37) scale(1.08)"><NfcArcs /></g>
         </svg>
       </div>

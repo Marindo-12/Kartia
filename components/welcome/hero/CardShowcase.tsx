@@ -23,7 +23,7 @@ export default function CardShowcase() {
         <div className="chips" id="chips" />
       </div>
       <div className="rise">
-        <div aria-label="Carte Kartia en 3D. Faites glisser ou utilisez les flèches pour la tourner." className="scene" id="scene" role="img" tabIndex={0}>
+        <div aria-label="Carte Kartati en 3D. Faites glisser ou utilisez les flèches pour la tourner." className="scene" id="scene" role="img" tabIndex={0}>
           <Card />
         </div>
         <div className="refl"><div className="ri" id="ri" /></div>

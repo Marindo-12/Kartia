@@ -1,5 +1,5 @@
 /* Les 4 couches cachées DERRIÈRE la vraie carte du hero (la face avant est la 5e couche).
-   Invisibles tant que l'histoire n'a pas commencé (voir kartia-story.css). Composant serveur : pas de hooks. */
+   Invisibles tant que l'histoire n'a pas commencé (voir kartati-story.css). Composant serveur : pas de hooks. */
 
 function qrCells() {
   const cells: [number, number][] = [];

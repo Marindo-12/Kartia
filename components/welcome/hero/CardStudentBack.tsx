@@ -1,5 +1,5 @@
 /* Back face: same material + typography as the front, drawn in pure CSS.
-   Colour follows the selected design automatically (see kartia-card.css, :has()).
+   Colour follows the selected design automatically (see kartati-card.css, :has()).
    Keep id="lq": your JS fills it with <i class="on"> cells for the QR. */
 export default function CardStudentBack() {
   return (
@@ -17,7 +17,7 @@ export default function CardStudentBack() {
           <span>kartia.ensak.ma</span>
           <span>Ed25519 verified</span>
         </div>
-        <div className="sb-logo" aria-hidden="true">KARTIA</div>
+        <div className="sb-logo" aria-hidden="true">KARTATI</div>
       </div>
     </div>
   );

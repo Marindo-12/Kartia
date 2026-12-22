@@ -1055,7 +1055,7 @@ async function generateCertificatePDF(order: PurchaseOrder, receipt: ReceiptData
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
-  doc.text("KARTIA", cx, 55, { align: "center" });
+  doc.text("KARTATI", cx, 55, { align: "center" });
 
   doc.setFontSize(24);
   doc.text("CERTIFICAT", cx, 91, { align: "center" });
@@ -1087,17 +1087,17 @@ async function generateCertificatePDF(order: PurchaseOrder, receipt: ReceiptData
 
   doc.setProperties({
     title: `Certificat de paiement — ${order.id}`,
-    subject: "Certificat de paiement Kartia",
-    author: "Kartia Campus",
-    keywords: `certificat,paiement,kartia,${order.id}`,
-    creator: "Kartia Campus Store",
+    subject: "Certificat de paiement Kartati",
+    author: "Kartati Campus",
+    keywords: `certificat,paiement,kartati,${order.id}`,
+    creator: "Kartati Campus Store",
   });
 
   const blob = doc.output("blob");
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `certificat-kartia-${order.id}.pdf`;
+  a.download = `certificat-kartati-${order.id}.pdf`;
   document.body.appendChild(a);
   a.click();
   a.remove();

@@ -33,7 +33,7 @@ export function CompanyProfileConsent({
   return (
     <section className="mb-6 rounded-xl border border-indigo-200 bg-white p-5 dark:border-indigo-900 dark:bg-zinc-800">
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="max-w-3xl"><h3 className="font-semibold text-zinc-900 dark:text-white">Company profile sharing</h3><p className="mt-1 text-sm text-zinc-500">Opt in to let active Kartia company partners view your name, school level, merit level and score, plus verified certificate titles. You can opt out at any time.</p>
+        <div className="max-w-3xl"><h3 className="font-semibold text-zinc-900 dark:text-white">Company profile sharing</h3><p className="mt-1 text-sm text-zinc-500">Opt in to let active Kartati company partners view your name, school level, merit level and score, plus verified certificate titles. You can opt out at any time.</p>
           {needsParentApproval && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">Because your age is under 18 or not recorded, a linked parent must also approve this sharing. {!parentLinked ? "Ask the school to link your parent account." : parentApproved ? "Your parent has approved." : "Waiting for parent approval in the parent dashboard."}</p>}
           {message && <p role="status" className="mt-2 text-sm text-indigo-700 dark:text-indigo-300">{message}</p>}
         </div>

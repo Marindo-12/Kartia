@@ -423,7 +423,7 @@ export function StudentShell({
         >
           <Link
             href="/"
-            aria-label="Kartia – tableau de bord étudiant"
+            aria-label="Kartati – tableau de bord étudiant"
             className={[
               "flex items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900",
               collapsed ? "justify-center" : "min-w-0 flex-1",
@@ -431,13 +431,13 @@ export function StudentShell({
           >
             <img
               src="/images/logob.png"
-              alt="Kartia"
+              alt="Kartati"
               className="size-9 shrink-0 rounded-xl object-contain"
             />
             {!collapsed && (
               <span className="flex items-center gap-2 overflow-hidden">
                 <span className="font-[family-name:var(--font-newsreader)] text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  Kartia<span className="text-teal-600">.</span>
+                  Kartati<span className="text-teal-600">.</span>
                 </span>
                 <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                   Campus

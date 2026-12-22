@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 
-/* Textes : n'affiche que ce que Kartia fait vraiment. L'ordre = l'ordre des couches (avant -> arrière). */
+/* Textes : n'affiche que ce que Kartati fait vraiment. L'ordre = l'ordre des couches (avant -> arrière). */
 const STEPS = [
   { key: "design", title: "Design", text: "Une finition satinée, en quatre coloris, au nom de l’étudiant." },
   { key: "nfc", title: "NFC", text: "On approche la carte pour s’identifier, sans contact." },

@@ -1,5 +1,5 @@
 // @ts-nocheck
-/* Kartia's original interaction layer, migrated out of the HTML document. */
+/* Kartati's original interaction layer, migrated out of the HTML document. */
 export function initWelcomeEffects(): () => void {
   let disposed = false;
   const cleanups: Array<() => void> = [];

@@ -119,13 +119,13 @@ export default function LoginForm() {
             preload="auto"
             onCanPlay={() => setVideoReady(true)}
           >
-            <source src="/videos/kartia.mp4" type="video/mp4" />
+            <source src="/videos/kartati.mp4" type="video/mp4" />
           </video>
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/85 via-transparent to-black/40" />
 
           <div className="relative z-10 px-8 text-center">
             <Link href="/" className="mb-6 inline-block text-[26px] italic" style={SERIF}>
-              Kartia
+              Kartati
             </Link>
             <p className="text-[44px] font-light leading-[1.05] tracking-[-0.02em]" style={SERIF}>
               Une carte. <em>Tout le campus.</em>
@@ -137,7 +137,7 @@ export default function LoginForm() {
         <section className="flex min-h-dvh items-center justify-center px-6 py-10 sm:px-10 lg:min-h-0 lg:px-12">
           <div className="w-full max-w-sm animate-rise">
             <Link href="/welcome" className="mb-10 inline-block text-3xl italic lg:hidden" style={SERIF}>
-              Kartia
+              Kartati
             </Link>
 
             <h1 className="mb-8 text-5xl font-light leading-none tracking-[-0.02em]" style={SERIF}>

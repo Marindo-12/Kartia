@@ -15,7 +15,7 @@ export default function WelcomePage() {
   useEffect(() => {
     // Run the original card, demo, particle, pedestal and reflection interactions
     // only after React has mounted the HTML structure.
-    document.title = "Kartia, une carte pour toute la vie du campus";
+    document.title = "Kartati, une carte pour toute la vie du campus";
     const cleanupEffects = initWelcomeEffects();
     const cleanupThree = initNfcShowcase();
 

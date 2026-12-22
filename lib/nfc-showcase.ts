@@ -2,7 +2,7 @@
 import * as THREE from "three";
 
 /**
- * Kartia NFC showcase — original Three.js r128 scene migrated to an ES module.
+ * Kartati NFC showcase — original Three.js r128 scene migrated to an ES module.
  * The models, materials, textures, carousel motion, raycasting and detail modal
  * are retained from the supplied HTML source.
  */
@@ -49,7 +49,7 @@ export function initNfcShowcase(): () => void {
           function ring() { var g = new T.Group(); g.add(new T.Mesh(band(.95, .16, .62, .07), bodies[0])); g.add(new T.Mesh(seg(1.114, .36, .36), dark)); g.add(ln(1.112, .25, lines[0]), ln(1.112, -.25, lines[0])); g.scale.setScalar(1.95); return g }
           function brace() {
             var g = new T.Group(); g.add(new T.Mesh(band(1.7, .2, .85, .09), bodies[1]));
-            g.add(new T.Mesh(seg(1.904, .5, 1.05), new T.MeshStandardMaterial({ map: tex('#0a0a0a', '#f4f4f4', 'kartia', 1024, 512), metalness: .3, roughness: .3, envMap: E })));
+            g.add(new T.Mesh(seg(1.904, .5, 1.05), new T.MeshStandardMaterial({ map: tex('#0a0a0a', '#f4f4f4', 'kartati', 1024, 512), metalness: .3, roughness: .3, envMap: E })));
             [-.3, -.18, .18, .3].forEach(function (y) { g.add(ln(1.902, y, lines[1])) }); g.scale.setScalar(.98); return g
           }
           function neck() {

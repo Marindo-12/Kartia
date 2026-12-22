@@ -133,7 +133,7 @@ function Front({
       {/* Header */}
       <div className="absolute left-6 right-6 top-5 flex items-center justify-between">
         <p className="text-2xl font-black italic tracking-tight">
-          KARTIA
+          KARTATI
         </p>
 
         <span className="rounded-full border border-current/20 px-3 py-1 text-[9px] font-bold uppercase tracking-[0.2em]">
@@ -246,7 +246,7 @@ function Back({
 
       {/* Brand */}
       <p className="absolute right-6 top-4 text-sm font-black italic tracking-wider">
-        KARTIA
+        KARTATI
       </p>
     </div>
   );
@@ -783,7 +783,7 @@ export default async function StudentCardPage({
         <Panel>
           <StudentSectionTitle
             title="Historique"
-            detail="Les 10 derniers scans transmis à Kartia"
+            detail="Les 10 derniers scans transmis à Kartati"
           />
 
           <nav

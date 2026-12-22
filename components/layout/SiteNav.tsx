@@ -10,7 +10,7 @@ export default async function SiteNav() {
     <nav className="site-nav" aria-label="Navigation principale">
       <a className="logo" href="#top">
         <Image alt="" height={1024} priority src="/images/logo.png" width={1536} />
-        Kartia
+        Kartati
       </a>
       <div className="links">
         {navLinks.map(({ href, label }) => (

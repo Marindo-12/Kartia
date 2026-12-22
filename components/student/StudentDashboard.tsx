@@ -138,7 +138,7 @@ function CampusPass({ name, uid, blocked }: { name: string; uid: string; blocked
       <div className="pointer-events-none absolute -bottom-16 -left-8 size-44 rounded-full bg-teal-400/10" aria-hidden />
       <div className="relative flex items-center justify-between text-sm font-medium text-teal-100">
         <span className="inline-flex items-center gap-1.5">
-          <ShieldCheck size={16} /> Kartia Campus
+          <ShieldCheck size={16} /> Kartati Campus
         </span>
         <Wifi size={16} className="rotate-90" aria-hidden />
       </div>

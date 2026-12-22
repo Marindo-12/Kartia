@@ -65,7 +65,7 @@ export default async function ConnectorsPage() {
       <StudentPageHeading
         eyebrow="Applications & données"
         title="Connecteurs & intégrations"
-        description="Reliez vos plateformes de code, outils IA et profils de carrière pour vérifier votre travail et gagner automatiquement des points Kartia."
+        description="Reliez vos plateformes de code, outils IA et profils de carrière pour vérifier votre travail et gagner automatiquement des points Kartati."
       />
 
       <ConnectorsClient connections={connections} />

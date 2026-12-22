@@ -11,12 +11,12 @@ import NfcWearablesSection from "@/components/welcome/nfc/NfcWearablesSection";
 import SolveTransition from "@/components/welcome/SolveTransition";
 import WelcomeEffects from "@/components/welcome/WelcomeEffects";
 import "./welcome/welcome.css";
-import "./welcome/kartia-card.css";
-import "./welcome/Kartia-story.css";
+import "./welcome/kartati-card.css";
+import "./welcome/Kartati-story.css";
 import "@/components/layout/site-nav.css";
 
 export const metadata: Metadata = {
-  title: "Kartia, une carte pour toute la vie du campus",
+  title: "Kartati, une carte pour toute la vie du campus",
 };
 
 export default function WelcomePage() {

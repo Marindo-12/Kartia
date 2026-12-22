@@ -14,7 +14,7 @@ const newsreader = Newsreader({
 });
 
 export const metadata: Metadata = {
-  title: "Kartia - Une carte pour toute la vie du campus",
+  title: "Kartati - Une carte pour toute la vie du campus",
   description: "Une carte étudiant intelligente pour les présences, les paiements et la vie du campus.",
   icons: {
     icon: "/images/logob.png",

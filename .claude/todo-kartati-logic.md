@@ -1,4 +1,4 @@
-# Kartia Core Logic Implementation Plan
+# Kartati Core Logic Implementation Plan
 
 ## Phase 1: Dual Counter System (Points + Merit Score)
 - [ ] Update Prisma schema: Add `meritScore` to User, add `source`, `validatorId`, `ruleId` to Transaction

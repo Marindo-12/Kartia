@@ -1,5 +1,5 @@
-/* Histoire hero -> carte éclatée. À importer APRÈS welcome.css et kartia-card.css.
-   Supprime l'ancien kartia-exploded.css et le composant ExplodedCard. */
+/* Histoire hero -> carte éclatée. À importer APRÈS welcome.css et kartati-card.css.
+   Supprime l'ancien kartati-exploded.css et le composant ExplodedCard. */
 
 .story{ position:relative; --acc:#c7ef45 }
 .deco{ position:absolute; inset:0; pointer-events:none }   /* même boîte que .stage : le décor garde ses positions */

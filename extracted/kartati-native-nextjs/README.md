@@ -1,4 +1,4 @@
-# Kartia — migration native Next.js / React
+# Kartati — migration native Next.js / React
 
 Cette version n'utilise **aucun iframe**. Le contenu HTML est rendu dans l'arbre React via `html-react-parser`.
 Le CSS original est conservé dans `app/welcome/welcome.css`. Les interactions sont isolées dans `lib/welcome-effects.ts`
