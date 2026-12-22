@@ -13,7 +13,18 @@ export default async function StoreSellPage() {
   const userId = (session.user as { id: string }).id;
   const listings = await prisma.product.findMany({
     where: { sellerId: userId, isStudentListing: true },
-    select: { id: true, name: true, category: true, price: true, stock: true, moderationStatus: true, rejectionReason: true, createdAt: true },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      category: true,
+      price: true,
+      stock: true,
+      images: true,
+      moderationStatus: true,
+      rejectionReason: true,
+      createdAt: true,
+    },
     orderBy: { createdAt: "desc" },
   });
 
