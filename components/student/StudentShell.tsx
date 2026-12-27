@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import {
   ArrowDownUp,
@@ -389,12 +390,8 @@ export function StudentShell({
     if (loggingOut) return;
     setLoggingOut(true);
     try {
-      // Adaptez ici si vous utilisez NextAuth (signOut) ou une route dédiée.
-      await fetch("/api/auth/signout", { method: "POST", credentials: "include" }).catch(() => null);
-      await fetch("/api/logout", { method: "POST", credentials: "include" }).catch(() => null);
-      router.push("/login");
-      router.refresh();
-    } finally {
+      await signOut({ callbackUrl: "/login" });
+    } catch {
       setLoggingOut(false);
     }
   }
